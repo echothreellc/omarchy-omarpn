@@ -277,6 +277,117 @@ TypedTool vectorTool() {
 
 using Matrix = QList<QStringList>;
 
+#ifdef MCP_COMPLEX_PREVIEW
+// Array coordinates stay paired in the order used by the exact decimal kernels.
+const QString componentPattern = R"(^[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?$)";
+constexpr int componentLength = 72;
+
+QJsonObject complexCellSchema() {
+    const QJsonObject part{{"type", "string"}, {"pattern", componentPattern}, {"maxLength", componentLength}};
+    return {{"oneOf", QJsonArray{part, objectSchema({{"real", part}, {"imaginary", part}})}}};
+}
+
+QJsonObject pairSchema(bool scalar = false) {
+    const QJsonObject text{{"type", "string"}};
+    QJsonObject fields{{"real", text}, {"imaginary", text}};
+    if (scalar) fields.insert("type", QJsonObject{{"const", "complex"}});
+    return objectSchema(fields);
+}
+
+bool component(const QJsonValue &input, QStringList &out) {
+    static const QRegularExpression syntax(componentPattern.chopped(1) + "\\z");
+    const QString token = input.toString();
+    if (token.size() > componentLength || !syntax.match(token).hasMatch()) return false;
+    const auto lower = token.toLower();
+    if (qAbs(lower.section('e', 1).toInt()) > 128) return false;
+    auto digits = lower.section('e', 0, 0);
+    digits.remove('.').remove('+').remove('-');
+    while (digits.startsWith('0')) digits.remove(0, 1);
+    if (digits.size() > 64) return false;
+    const auto parsed = Decimal::parse(lower);
+    if (parsed.error != Decimal::Error::None || qAbs(parsed.value.section('e', 1).toInt()) > 128)
+        return false;
+    out.append(parsed.value);
+    return true;
+}
+
+bool complexRow(const QJsonValue &input, int limit, QStringList &out) {
+    const auto cells = input.toArray();
+    if (cells.isEmpty() || cells.size() > limit) return false;
+    for (const auto cell : cells) {
+        if (cell.isString()) {
+            if (!component(cell, out)) return false;
+            out.append("0");
+        } else {
+            const auto parts = cell.toObject();
+            if (parts.size() != 2 || !component(parts["real"], out) ||
+                !component(parts["imaginary"], out)) return false;
+        }
+    }
+    return true;
+}
+
+QJsonObject coordinates(const Decimal::ComplexResult &z) {
+    return {{"real", z.real}, {"imaginary", z.imaginary}};
+}
+
+QJsonObject scalarPair(const Decimal::ComplexResult &z) {
+    if (z.error != Decimal::Error::None) return failure("MAGNITUDE_LIMIT", "Complex result out of range.");
+    auto pair = coordinates(z);
+    pair.insert("type", "complex");
+    return success(pair);
+}
+
+QJsonObject complexVectors(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const auto invalid = instruction(tokens, {"abs","conj"}, {"+","-","dot","cross"});
+    if (!invalid.isEmpty()) return invalid;
+    const auto key = tokens.last().toString();
+    QStringList y, x;
+    const int limit = key == "dot" ? 1024 : 256;
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (!complexRow(tokens[0], limit, y)) return failure("INVALID_TOKEN", "Invalid complex vector.", 0);
+    if (tokens.size() == 3 && !complexRow(tokens[1], limit, x))
+        return failure("INVALID_TOKEN", "Invalid complex vector.", 1);
+    if ((!x.isEmpty() && x.size() != y.size()) || (key == "cross" && y.size() != 6))
+        return failure("SHAPE_MISMATCH", "Equal lengths required. CROSS needs length 3.", 2);
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (key == "abs") return real(Decimal::vectorNorm(y).value);
+    if (key == "dot") return scalarPair(Decimal::complexDot(y, x));
+    QJsonArray values;
+    for (int i = 0; i < y.size(); i += 2) {
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        Decimal::ComplexResult z;
+        if (key == "cross") {
+            const int j = (i + 2) % 6, k = (i + 4) % 6;
+            z = Decimal::complexDot({y[j], y[j+1], y[k], y[k+1]}, {x[k], x[k+1], x[j], x[j+1]}, true);
+        } else {
+            const auto &rhs = x.isEmpty() ? y : x;
+            z = Decimal::complexArithmetic(key, y[i], y[i+1], rhs[i], rhs[i+1]);
+        }
+        if (z.error != Decimal::Error::None) return failure("MAGNITUDE_LIMIT", "Component out of range.");
+        values.append(coordinates(z));
+    }
+    return success({{"type","complex_vector"},{"value",values}});
+}
+
+TypedTool complexVectorTool() {
+    const QJsonArray v{"3", QJsonObject{{"real","0"},{"imaginary","4"}}};
+    const auto result = objectSchema({{"type", QJsonObject{{"const","complex_vector"}}},
+                                      {"value", arraySchema(pairSchema(), 256)}});
+    return tool("calculate_complex_vector",
+        "Real strings or {real,imaginary} string pairs. 64 significant digits, exponent ±128. "
+        "One operation. Length 1–256, dot up to 1024. Equal lengths. Dot is bilinear.", 3,
+        arraySchema(complexCellSchema(),1024), {{"oneOf",QJsonArray{realSchema(),pairSchema(true),result}}},
+        {operation("abs","Euclidean norm","vector","real",{v,"abs"}),
+         operation("conj","Conjugate","vector","complex_vector",{v,"conj"}),
+         operation("dot","Dot without conjugation","left right","complex",{v,v,"dot"}),
+         operation("cross","3D cross product","left right","complex_vector",
+                   {QJsonArray{"1","0","0"},QJsonArray{"0","1","0"},"cross"}),
+         operation("+","Vector addition","left right","complex_vector",{v,v,"+"}),
+         operation("-","Vector subtraction","left right","complex_vector",{v,v,"-"})}, complexVectors);
+}
+#endif
+
 TypedTool complexTool() {
     const auto literal = objectSchema({{"real", numberSchema()}, {"imaginary", numberSchema()}});
     const QJsonObject text{{"type","string"}};
@@ -470,7 +581,11 @@ TypedTool matrixTool() {
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool()};
+    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool()
+#ifdef MCP_COMPLEX_PREVIEW
+        , complexVectorTool()
+#endif
+    };
     return tools;
 }
 }

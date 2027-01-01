@@ -65,5 +65,42 @@ def prototype():
         raise AssertionError("mixed wrapper syntax accepted")
 
 
+def pair(r, i="0"):
+    return {"real": str(r), "imaginary": str(i)}
+
+
+def vectors(call):
+    def run(*tokens):
+        return call("calculate_complex_vector", tokens)
+
+    i = pair(0, 1)
+    assert run(["3", pair(0, 4)], "abs")["result"] == {"type": "real", "value": "5"}
+    assert run([pair(1, 2)], [pair(3, 4)], "dot")["result"] == dict(pair(-5, 10), type="complex")
+    assert run([i, "0", "0"], ["0", "1", "0"], "cross")["result"]["value"] == [pair(0), pair(0), i]
+    assert run([i], "conj")["result"]["value"] == [pair(0, -1)]
+    assert run(["+2"], [i], "-")["result"]["value"] == [pair(2, -1)]
+    assert run(["1E-90"], [i], "+")["result"]["value"] == [pair("1e-90", 1)]
+    assert run(["1e90", "1", "-1e90"], ["1"]*3, "dot")["result"]["real"] == "1"
+    for cell in (None, 1, "(1,2)", "1e999", "9"*65, "NaN", "1\n", {}, {"real":"1"}, dict(i, extra="x")):
+        assert run(["1"], [cell], "+")["error"]["tokenIndex"] == 1
+    assert run([i], [i], "cross")["error"]["code"] == "SHAPE_MISMATCH"
+    assert run([i], ["1", "2"], "dot")["error"]["code"] == "SHAPE_MISMATCH"
+    assert run([i], [i], "dot")["result"]["real"] == "-1"
+
+
+def verify(binary):
+    opts = SimpleNamespace(url=None, unix=None, spawn=binary, transport="stdio", token_file=None)
+    with client_for(opts) as client:
+        serial = count(1)
+
+        def call(name, tokens):
+            reply = invoke(client, serial, "tools/call", name=name, arguments={"tokens": tokens})
+            return reply["structuredContent"]
+
+        vectors(call)
+
+
 if __name__ == "__main__":
     prototype()
+    if len(sys.argv) > 1:
+        verify(sys.argv[1])
