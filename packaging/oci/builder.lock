@@ -220,9 +220,9 @@ mpdecimal-4.0.1-r0
 mpfr-dev-4.2.2-r0
 mpfr4-4.2.2-r0
 mtdev-1.1.7-r0
-musl-1.2.6-r7
-musl-dev-1.2.6-r7
-musl-utils-1.2.6-r7
+musl-1.2.6-r9
+musl-dev-1.2.6-r9
+musl-utils-1.2.6-r9
 ncurses-dev-6.6_p20261114-r0
 ncurses-terminfo-base-6.6_p20261114-r0
 nettle-3.10.2-r0
@@ -265,9 +265,9 @@ simdjson-dev-5.2.0-r0
 skalibs-libs-2.16.0.0-r0
 spirv-llvm-translator-libs-23.1.1-r0
 spirv-tools-1.4.357.0-r0
-sqlite-3.54.1-r1
-sqlite-dev-3.54.1-r1
-sqlite-libs-3.54.1-r1
+sqlite-3.54.1-r2
+sqlite-dev-3.54.1-r2
+sqlite-libs-3.54.1-r2
 ssl_client-1.38.0-r13
 tslib-1.24-r0
 tslib-dev-1.24-r0
