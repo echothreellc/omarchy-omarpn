@@ -483,3 +483,34 @@ into a product, transposing twice and distinguishing DOT from a Hermitian
 product. Record discovery size, tool choice, operand order, precision,
 verified answers, extra calls, recovery and latency. Any subsequent live
 agent comparison is opt-in and outside CI.
+
+## Phase 4.9 delivery
+
+- [x] 4.9A Define array types, precision, compatibility and refusal behavior.
+- [ ] 4.9B Prototype dedicated tools and explicit operand wrappers offline.
+- [ ] 4.9C Implement vector addition, subtraction, ABS, DOT, CROSS and CONJ.
+- [ ] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
+- [ ] 4.9E Qualify determinant, inverse, square division and least squares.
+- [ ] 4.9F Measure workloads, cancellation, response size and recovery.
+- [ ] 4.9G Compare contracts against the existing catalog and select one.
+- [ ] 4.9H Integrate discovery, approval tests, transports and documentation.
+
+### 4.9A contract
+
+One call accepts one postfix instruction. The dedicated candidates are
+`calculate_complex_vector` and `calculate_complex_matrix`. The alternative
+uses the existing names and wraps each operand in `{"complex": ...}`.
+Never route by inspecting the first cell. Require one-dimensional vectors
+and rectangular row arrays for matrices, including single-column right
+sides. Reject empty, ragged or nonnumeric data at the operand's token index.
+Report shape errors at the operator. Return no partial array on failure.
+
+A cell is a real decimal string or an object with exactly `real` and
+`imaginary` decimal strings. Allow scientific notation for stored results.
+Use at most 64 mantissa digits and bound decimal exponents and the
+effective powers of ten before forming rationals. Publish 64 significant
+digits per coordinate. Complex arrays use `complex_vector` or
+`complex_matrix` as the result type with reusable cells under `value`.
+DOT and DET return a tagged complex scalar, ABS a real scalar. Preserve
+the real tools' grammar, operations and result shapes. Keep spectra,
+factorizations, arbitrary programs and calculator state outside this phase.
