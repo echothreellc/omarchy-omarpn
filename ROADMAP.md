@@ -24,8 +24,10 @@ the main improvement in one sentence.
   Larger automation projects can span releases.
 - **Finish the whole user experience.** Include tests, help and manual examples
   with each milestone. Preserve existing sessions and document compatibility
-  changes. Follow the [release checklist](docs/development/releasing.md)
-  when the agreed scope is ready.
+  changes. When implementation is complete, start the
+  [Phase 0 readiness review](docs/development/releasing.md#phase-0--release-readiness-review).
+  Record the decision and outstanding checks with the release scope before
+  preparing the version and release notes.
 - **Revisit the plan after shipping.** Before tagging, move shipped items to
   [Completed](#completed) and leave unfinished work open. After verification,
   link the retrospective, review feedback and confirm the next release scope.
@@ -83,6 +85,19 @@ Check error recovery, upgrades from v0.10.0, MCP discovery and existing
 RPN scripts. Verify complex solves by multiplication, test singular-system
 recovery and repeat the [numerical checks](docs/development/DEVELOPMENT.md#numerical-differential-testing)
 on the candidate.
+
+**Phase 0 decision — ready for Phase A, January 1, 2027.** Reviewed
+`32741c1` on Linux x86-64 against the published v0.10.0 package. The CLI
+and TUI walkthrough covered mode switching, recovery and replay. All 48
+local tests passed after the consistency fixes. The upgrade checks restored
+desktop state offscreen, terminal sessions and a version 1 archive.
+MCP discovery returned 12 tools. The visual review retained three desktop
+screenshots and refreshed four terminal captures.
+
+Confirm the preview version in the TUI screenshots against the Phase A build.
+Full qualification and native CI remain pending. Track [Terminal.app and
+Homebrew upgrade checks](#cross-platform-support) and the [live Codex
+check](#local-mcp-server) separately.
 
 ### v0.12.0 — Connected calculator
 

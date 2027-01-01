@@ -9,6 +9,44 @@ Run each block from the repository root in the same Bash session. Stop at
 any failed check. See the [v0.10.0 retrospective](releases/v0.10.0.md) for
 timings, evidence and recovery examples.
 
+## Phase 0 — Release readiness review
+
+Start here when the planned work is complete, before changing the version
+or opening the release PR. Record the findings with the release scope in
+the [roadmap](../../ROADMAP.md) or link to a review there. Include the
+revision reviewed, the previous release used for comparison and the
+platforms actually tested.
+
+- [ ] **1. Freeze scope.** State the headline improvement, what ships, what
+  stays deferred and how to tell whether the release meets its goals.
+  Record any agreed scope changes and repeat the affected checks.
+- [ ] **2. Walk through the user experience.** Try the main tasks in each
+  affected interface, first with a clean profile and then with saved work.
+  Check discoverability, error recovery, cancellation and restart behavior.
+- [ ] **3. Audit consistency.** Compare commands, defaults, shortcuts, help,
+  completion and manual examples with the running clients. Check CLI flags,
+  machine output and MCP discovery where applicable. Explain intentional
+  differences between interfaces.
+- [ ] **4. Verify upgrade compatibility.** Use the previous published release
+  in an isolated profile to create representative sessions and exports.
+  Keep an untouched backup. Reopen copies in the new build, check saved
+  values and history, and run existing scripts. Document migration steps,
+  breaking changes and any limits on returning to the previous version.
+- [ ] **5. Review the previous retrospective.** Revisit unresolved failures,
+  retries and missing platform checks. Confirm which fixes are still in
+  place and carry outstanding work into the roadmap or the relevant phase.
+- [ ] **6. Review visuals.** Compare the [screenshots](../screenshots/) with
+  the running applications. Replay examples and check themes, labels,
+  layout and alt text. Refresh stale captures and flag anything that needs
+  the final version number for confirmation in Phase A.
+- [ ] **7. Decide whether to proceed.** Record **ready for Phase A** or
+  **blocked**, along with the evidence, accepted limitations and pending
+  checks. Resolve blockers and repeat affected checks before proceeding.
+  Distinguish untested platforms from verified ones.
+
+A ready decision covers preparation only. Phase A still checks the versioned
+candidate, and Phase B still requires full local and native CI qualification.
+
 ## Phase A — Prepare release metadata
 
 - [ ] Install the [build and test dependencies](DEVELOPMENT.md#building-and-testing)

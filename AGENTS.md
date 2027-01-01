@@ -211,6 +211,9 @@ Offscreen tests cannot confirm placement on a live compositor.
 Follow the [release checklist](docs/development/releasing.md) in order.
 Keep each request scoped to the authorized phase.
 
+- [**Phase 0**](docs/development/releasing.md#phase-0--release-readiness-review)
+  freezes scope, checks usability, consistency and upgrades, reviews the
+  previous retrospective and screenshots, and records readiness for Phase A.
 - **Phase A** prepares the version, roadmap, installation links and preflight.
 - **Phase B** opens the PR early and runs local qualification alongside
   native CI. Record evidence and resolve failures before merging.
