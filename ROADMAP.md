@@ -37,8 +37,8 @@ interfaces we are prepared to support long term. There is no target date.
 
 ## Proposed release sequence
 
-Start with v0.11.0. Later versions describe a proposed order and can move
-as we learn. The topic lists below track individual tasks. Only the core
+The proposed sequence starts with v0.12.0 and can change as we learn.
+The topic lists below track individual tasks. Only the core
 scope agreed for a release determines when it is ready.
 
 **Deferred from v0.10.0**
@@ -49,56 +49,6 @@ scope agreed for a release determines when it is ready.
 - A–F register management, including labels and individual clearing.
 
 All four remain open for a future release.
-
-### v0.11.0 — One calculator, three ways to calculate
-
-**Scope frozen for January 1, 2027.** Limit further changes to release
-preparation and fixes for defects in the agreed scope.
-
-- **CLI and TUI.** Start in RPN by default or set [`entry_mode`](docs/manual/sessions.md#startup-configuration)
-  for future launches. Use `--mode` for one launch or CLI batch input. Use [`/mode`](docs/manual/cli.md#entry-modes)
-  to switch between RPN, ALG and FUN on one stack. Include mode-aware
-  completion and help, typed [`INPUT` replies](docs/manual/interactive.md#returning-an-object)
-  and `EVAL`, and one-draft recall from [History and Results](docs/manual/tui.md#history-and-results).
-- **Complex linear algebra.** Include [complex vectors and matrices](#vectors-and-matrices)
-  through phase 8F, including editing, storage, products, solves,
-  decompositions and eigenpairs.
-- **Local MCP.** Include [notation discovery and calculation tools](docs/manual/mcp.md)
-  for RPN, algebraic and functional input, plus complex vector and matrix tools.
-- **macOS.** Include the bundled cyan accent and window placement fixes.
-
-**Accepted compatibility changes.** MCP clients must replace `calculate`
-with `calculate_rpn` or refresh tool discovery. Older sessions and version 1
-[session archives](docs/manual/terminal-transfer.md#whole-sessions) remain
-readable. Entries without saved notation use the current mode. Older builds
-cannot read version 2 archives or sessions containing results saved with
-entry modes.
-
-**Outside the public release.** Keep iPhone, iPad and Apple Watch builds
-in private TestFlight. Defer desktop entry-mode switching, the Windows
-port and the [refactoring proposal](docs/proposals/REFACTOR.md).
-The desktop retains its RPN keypad.
-
-**Ready when** both terminals can evaluate `(3 + 4) * 5` in ALG, continue
-in RPN and replay a FUN expression without changing the default mode.
-Check error recovery, upgrades from v0.10.0, MCP discovery and existing
-RPN scripts. Verify complex solves by multiplication, test singular-system
-recovery and repeat the [numerical checks](docs/development/DEVELOPMENT.md#numerical-differential-testing)
-on the candidate.
-
-**Phase 0 decision — ready for Phase A, January 1, 2027.** Reviewed
-`32741c1` on Linux x86-64 against the published v0.10.0 package. The CLI
-and TUI walkthrough covered mode switching, recovery and replay. All 48
-local tests passed after the consistency fixes. The upgrade checks restored
-desktop state offscreen, terminal sessions and a version 1 archive.
-MCP discovery returned 12 tools. The visual review retained three desktop
-screenshots and refreshed four terminal captures.
-
-The maintainer reported that all macOS readiness checks passed on January 1,
-2027, including Terminal.app acceptance. Confirm the TUI screenshots against
-the Phase A build. Full candidate qualification and native CI remain pending.
-After publication, repeat the [Homebrew upgrade](#cross-platform-support)
-and [live Codex checks](#local-mcp-server) with the public formula.
 
 ### v0.12.0 — Connected calculator
 
@@ -217,17 +167,9 @@ and the checks in the [release checklist](docs/development/releasing.md).
 
 ## Vectors and matrices
 
-Follow the [eight-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
+See the [completed complex array milestones](#phase-8-complex-vectors-and-matrices),
+the [eight-phase array proposal](docs/proposals/VECTORS_AND_MATRICES.md)
 and the [suggested delivery order](docs/proposals/README.md#suggested-delivery-order-for-arrays-and-statistics).
-
-### Phase 8. Complex vectors and matrices
-
-- [x] [8A. Entry, storage and display](docs/proposals/VECTORS_AND_MATRICES.md#8a-entry-storage-and-display)
-- [x] [8B. Complex vector arithmetic](docs/proposals/VECTORS_AND_MATRICES.md#8b-complex-vector-arithmetic)
-- [x] [8C. Complex matrix arithmetic and transpose](docs/proposals/VECTORS_AND_MATRICES.md#8c-complex-matrix-arithmetic-and-transpose)
-- [x] [8D. Determinants, inverses and linear systems](docs/proposals/VECTORS_AND_MATRICES.md#8d-determinants-inverses-and-linear-systems)
-- [x] [8E. Complex decompositions and eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#8e-complex-decompositions-and-eigenpairs)
-- [x] [8F. Matrix Writer and compatibility audit](docs/proposals/VECTORS_AND_MATRICES.md#8f-matrix-writer-and-compatibility-audit)
 
 ## Statistics
 
@@ -260,7 +202,7 @@ covers a CLI text report, tabular export and an interactive TUI view.
 
 ## Desktop experience
 
-- [x] Restore the main calculator window's last normal position on macOS when it still fits on a connected display. Center it on its current display with Command+0.
+- [ ] Consider desktop entry-mode switching in a future release. The current keypad uses RPN.
 - [ ] Add [interchangeable function cards](docs/proposals/FUNCTION_CARDS.md) to the six-key programmer row.
 - [ ] Add subtle visual feedback when values move between stack levels.
 
@@ -313,9 +255,8 @@ calculation. It has no dependency on a running desktop or model provider.
 
 See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the architecture, effort estimates, and rollout plan.
 
-- [x] Complete the v0.11.0 Terminal.app readiness checks on Apple silicon.
-  The maintainer reported a pass for clipboard and SSH behavior, resize
-  recovery, translations, shortcuts and terminal restoration after cancellation.
+Keep the iPhone, iPad and Apple Watch builds in private TestFlight.
+
 - [ ] Test a real Homebrew upgrade from v0.10.0 to v0.11.0. Resume an exact
   fraction in the TUI and check history, settings and cache reuse. The earlier
   v0.9.2 to v0.10.0 upgrade remains [unverified](docs/development/releases/v0.10.0.md#qualification).
@@ -344,6 +285,48 @@ See the [cross-platform proposal](docs/proposals/CROSS_PLATFORM.md) for the arch
   dependency boundaries in `docs/development/architecture.md`.
 
 ## Completed
+
+### [v0.11.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.11.0)
+
+**One calculator, three ways to calculate**
+
+- [x] Switch between RPN, algebraic and functional input on one CLI or TUI stack with `/mode rpn`, `/mode alg` and `/mode fun`. RPN remains the default. Try `sqrt(25)` in ALG or `Sqrt[25]` in FUN.
+- [x] Choose a mode for one launch or CLI calculation with `--mode`, or save a startup preference with `/config set entry_mode alg`. Existing RPN scripts keep their syntax.
+- [x] Recall a command or edit a saved result in its original mode. Submit or cancel to return to the previous mode. Older entries use the current mode.
+- [x] Add `obj` to an `INPUT` options list to return a program, algebraic expression or functional object. Use `EVAL` to run a trusted reply.
+- [x] Edit complex vectors and matrices, compute products and conjugate transposes, solve linear systems and least-squares problems, and calculate decompositions and eigenpairs.
+- [x] Use `calculate_complex_vector` and `calculate_complex_matrix` for complex arrays through the local MCP server.
+- [x] On macOS, use the bundled cyan accent and restore the last window position when it fits on a connected display. Press Command+0 to center the window on its current display.
+- [x] **Upgrade notice.** Back up terminal sessions before upgrading if you may need to go back. Older sessions and version 1 archives still load. Older builds cannot read version 2 archives or sessions after you save a result with entry mode information, even in RPN.
+- [x] **MCP breaking change.** Refresh tool discovery or replace `calculate` with `calculate_rpn`. Use `calculate_algebraic` and `calculate_functional` for expressions. Find examples with `list_operations`.
+
+#### Release readiness
+
+During qualification, evaluate `(3 + 4) * 5` in ALG, continue in RPN and replay
+a FUN expression in both terminals. Verify complex solves by multiplication,
+check recovery from singular systems and repeat the [numerical checks](docs/development/DEVELOPMENT.md#numerical-differential-testing).
+
+**Phase 0 decision — ready for Phase A, January 1, 2027.** Reviewed
+`32741c1` on Linux x86-64 against the published v0.10.0 package. The CLI
+and TUI walkthrough covered mode switching, recovery and replay. All 48
+local tests passed after the consistency fixes. The upgrade checks restored
+desktop state offscreen, terminal sessions and a version 1 archive.
+MCP discovery returned 12 tools. The visual review retained three desktop
+screenshots and refreshed four terminal captures.
+
+The maintainer reported that all macOS readiness checks passed on January 1,
+2027, including Terminal.app acceptance.
+After publication, repeat the [Homebrew upgrade](#cross-platform-support)
+and [live Codex checks](#local-mcp-server) with the public formula.
+
+#### Phase 8. Complex vectors and matrices
+
+- [x] [8A. Entry, storage and display](docs/proposals/VECTORS_AND_MATRICES.md#8a-entry-storage-and-display)
+- [x] [8B. Complex vector arithmetic](docs/proposals/VECTORS_AND_MATRICES.md#8b-complex-vector-arithmetic)
+- [x] [8C. Complex matrix arithmetic and transpose](docs/proposals/VECTORS_AND_MATRICES.md#8c-complex-matrix-arithmetic-and-transpose)
+- [x] [8D. Determinants, inverses and linear systems](docs/proposals/VECTORS_AND_MATRICES.md#8d-determinants-inverses-and-linear-systems)
+- [x] [8E. Complex decompositions and eigenpairs](docs/proposals/VECTORS_AND_MATRICES.md#8e-complex-decompositions-and-eigenpairs)
+- [x] [8F. Matrix Writer and compatibility audit](docs/proposals/VECTORS_AND_MATRICES.md#8f-matrix-writer-and-compatibility-audit)
 
 ### [v0.10.0](https://github.com/echothreellc/omarchy-omarpn/releases/tag/v0.10.0)
 

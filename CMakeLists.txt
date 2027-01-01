@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omarpn VERSION 0.10.0 LANGUAGES CXX)
+project(omarpn VERSION 0.11.0 LANGUAGES CXX)
 
 set(omarpn_bundle_id com.echothree.omarpn)
 
