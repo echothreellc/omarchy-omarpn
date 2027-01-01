@@ -74,6 +74,9 @@ class Provider(BaseHTTPRequestHandler):
         if self.server.mode == "redirect":
             self.send_response(307)
             self.send_header("Location", "/unexpected")
+            # Frame the empty response explicitly. With EOF framing Qt can
+            # retry the original GET when the server closes immediately.
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         if self.server.mode == "malicious":

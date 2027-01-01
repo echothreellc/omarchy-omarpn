@@ -1526,9 +1526,26 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *$'Y 2  40\r\nX 1  40\r\n'* ]]
     start_cli_pty MODES env OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config --no-color' /dev/null
+    modes_pid=$MODES_PID
     read -r -d '>' -t 4 -u "${MODES[0]}" prompt
-    printf '/mode fun\nSqrt[25]\n/mode rpn\n123\n\022Sqr\0073 4 +\n\022Sqr\n/quit\n' >&"${MODES[1]}"
-    session=$(cat <&"${MODES[0]}")
+    # Wait for each new editor before sending Ctrl+R. Between prompts
+    # the terminal can interpret it as a request to reprint the line.
+    {
+        printf '/mode fun\nSqrt[25]\n/mode rpn\n123\n' >&"${MODES[1]}"
+        session=
+        for result in 123 7; do
+            until [[ $prompt == *"X 1  $result"*RPN ]]; do
+                read -r -d '>' -t 4 prompt
+                session+="$prompt>"
+            done
+            if [[ $result == 123 ]]; then
+                printf '\022Sqr\0073 4 +\n' >&"${MODES[1]}"
+            fi
+        done
+        printf '\022Sqr\n/quit\n' >&"${MODES[1]}"
+        session+=$(cat)
+    } <&"${MODES[0]}"
+    wait "$modes_pid"
     [[ $session == *'X 1  7'*'RPN> '*'X 1  5'*'RPN> /quit'* && $session != *'Invalid number'* ]]
     # Wait for the prompt so the terminal passes Ctrl+R to libedit instead
     # of consuming it as the line discipline's reprint character.
