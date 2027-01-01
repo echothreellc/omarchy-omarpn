@@ -544,6 +544,8 @@ reliably, including when distinct roots round to the same stored value.
 
 ## Complex arrays
 
+Try the [seven complex calculation challenges](mcp-exercises.md) with a local agent.
+
 Check `tools/list` for `calculate_complex_vector` and
 `calculate_complex_matrix`. Older servers with eight tools accept complex
 scalars only. Each new tool takes one operation at the end of `tokens`.
