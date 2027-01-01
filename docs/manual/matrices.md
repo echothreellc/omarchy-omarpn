@@ -1,4 +1,4 @@
-# Real vectors and matrices
+# Vectors and matrices
 
 [← Complex numbers](complex.md) · [Manual](README.md) · [Statistics →](statistics.md)
 
@@ -116,13 +116,16 @@ omarpn-cli --full '[1/3 -2 4e-3] stoA A'     # [1/3 -2 0.004]
 
 Use spaces between elements. Matrix rows can touch or have whitespace
 between them. Each row must contain the same positive number of elements.
-Arrays accept up to 1,024 real numbers in decimal or scientific notation
+Arrays accept up to 1,024 numbers in decimal or scientific notation
 and exact fractions such as `1/3`. Cells count toward the 10,000-item limit
 in a containing list. Each snapshot can hold 10,000 array cells across the
 stack, registers, variables, statistics and last operands, counting copies. In programs,
 each cell parsed from a literal costs one additional instruction. Reduced
 integer fractions keep `/1` so they retain their exact type on copy.
-Commands, units, binary words and complex pairs are invalid inside an
+A rectangular pair promotes the entire array to complex values. For example,
+`[1 (3,4)]` becomes `[(1,0) (3,4)]`. POLAR changes display only. Copy
+and session storage preserve rectangular coordinates. ΣDAT stays real.
+Commands, units and binary words are invalid inside an
 array. Use [matrix calculations and indexing](#matrix-calculations-and-indexing)
 to work with individual elements.
 

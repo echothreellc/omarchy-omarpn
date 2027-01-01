@@ -1527,6 +1527,25 @@ private slots:
 
     // HP 48G User's Guide 12-13–14, MTH CMPL. ASCII arrows are OmaRPN aliases.
     // HP 48G User's Guide 14-2. Exact rational cells are an OmaRPN extension.
+    void complexArrays() {
+        Backend b;
+        b.press("paste", "[[1 (3,4)]]");
+        QCOMPARE(b.press("copy").copyText, "[[(1,0) (3,4)]]");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.rows(true), b.rows(true));
+        const auto before = b.saveWithHistory();
+        b.press("stosig");
+        QCOMPARE(b.error(), "Invalid number");
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("paste", "{1 1}");
+        b.press("get");
+        QCOMPARE(b.rows().last(), "(1,0)");
+        b.press("undo");
+        b.press("redo");
+        QCOMPARE(b.rows().last(), "(1,0)");
+    }
+
     void realArrays() {
         Backend b;
         b.configure("significant", 2);
@@ -2038,7 +2057,7 @@ private slots:
         fail({"33"}, "idn", "Invalid array dimensions");
         for (auto shape : {"{}", "{1 2 3}", "{0}", "{1.5 2}", "{1_m}", "{2147483647 2}"})
             fail({shape, "1"}, "con", "Invalid array dimensions");
-        fail({"{1}", "(1,2)"}, "con", "Invalid number");
+        fail({"{1}", "1_m"}, "con", "Invalid number");
         fail({"[[1 2]]", "[[1][2]]"}, "+", "Invalid array dimensions");
         fail({"[[1 2]]", "[1]"}, "*", "Invalid array dimensions");
         fail({"[[1 2]]", "[1 2]"}, "+", "Invalid number");
@@ -2230,7 +2249,7 @@ private slots:
         b.press("7");
         const auto before = b.saveWithHistory();
         for (auto bad : {"[", "[]", "[[]]", "[[1 2]", "[[1] 2]", "[1 [2]]", "[[1][2 3]]",
-                         "[[[1]]]", "[clear]", "[#Fh]", "[1_m]", "[(1,2)]", "[1/0]", "[π/2]"}) {
+                         "[[[1]]]", "[clear]", "[#Fh]", "[1_m]", "[(1,)]", "[1/0]", "[π/2]"}) {
             b.press("paste", bad);
             QCOMPARE(b.error(), "Invalid array");
             QCOMPARE(b.saveWithHistory(), before);

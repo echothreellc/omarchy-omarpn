@@ -194,7 +194,8 @@ assert m == {"type":"matrix", "shape":[2,2], "values":[["1/3","2"],["3","4"]]}
 assert d["rows"]["1"] == {"type":"vector", "shape":[2], "values":["1","2"]}
 assert d["rows"]["2"]["items"]["0"]["values"] == ["3"]
 '
-for bad in '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
+[[ $("$cli" '[1 (3,4)] 1 get') == '(1,0)' ]]
+for bad in '[(1,)]' '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
     if "$cli" --json "42 $bad" >"$XDG_STATE_HOME/bad-array"; then exit 1; fi
     grep -Fq '"rows":["42"]' "$XDG_STATE_HOME/bad-array"
 done
@@ -1510,6 +1511,9 @@ EOF
     run_session() {
         OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null
     }
+    session=$(printf '[1 (3,4)]\n[(1,)]\n/history\n/quit\n' |
+        XDG_STATE_HOME="$original_state_home/complex-array" run_session)
+    [[ $session == *'Invalid array'*'[1 (3,4)]'* ]]
     session=$(printf '[[1/3 2][3 4]]\n/session copy first\n/session copy second --full\n/session use first\nstack\n/session use second\nundo\nredo\nstack\n/quit\n' |
         XDG_STATE_HOME="$original_state_home/arrays" run_session)
     [[ $session == *'Switched to session first'*$'X 1  Matrix (2 × 2)\r\n            1  2\r\n       1  1/3  2\r\n       2    3  4'*'Switched to session second'*$'X 1  Matrix (2 × 2)\r\n            1  2\r\n       1  1/3  2\r\n       2    3  4'* ]]

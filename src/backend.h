@@ -189,6 +189,8 @@ private:
         void appendLines(QList<Value> &parts, bool byColumn) const;
         static Value assemble(const QList<Value> &parts, bool byColumn);
         bool prepareCell();
+        bool complexArray() const { return isArray() && !items.isEmpty() && items.first().isComplex(); }
+        void promoteCells();
         Value statisticsMatrix() const;
         int arrayCells() const {
             if (isArray()) return items.size();
@@ -234,9 +236,9 @@ private:
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
             Q_ASSERT(!v.isMissing());
             if (v.isArray()) {
-                out << QString("[") << quint8(v.isMatrix() ? 15 : 14)
+                out << QString("[") << quint8((v.isMatrix() ? 15 : 14) + (v.complexArray() ? 2 : 0))
                     << quint32(v.columns) << quint32(v.items.size());
-                for (const auto &cell : v.items) out << cell.text << cell.fraction;
+                for (const auto &cell : v.items) out << cell.text << (cell.isComplex() ? cell.imaginary : cell.fraction);
                 return out;
             }
             if (v.isList()) {
@@ -264,21 +266,21 @@ private:
             quint8 type = 0;
             QString text;
             in >> text >> type;
-            if ((type == 14 || type == 15) && text == "[") {
+            if ((type >= 14 && type <= 17) && text == "[") {
                 quint32 columns = 0, count = 0;
                 in >> columns >> count;
                 if (!columns || !count || count > arrayLimit || count > quint32(budget) ||
-                    count % columns || (type == 14 && count != columns)) {
+                    count % columns || (type % 2 == 0 && count != columns)) {
                     in.setStatus(QDataStream::ReadCorruptData);
                     return in;
                 }
                 budget -= int(count);
-                v = array(type == 15);
+                v = array(type % 2 != 0);
                 v.columns = int(columns);
                 for (quint32 i = 0; i < count && in.status() == QDataStream::Ok; ++i) {
                     auto cell = real({});
                     in >> cell.text >> cell.fraction;
-                    v.items.append(cell);
+                    v.items.append(type >= 16 ? complex(cell.text, cell.fraction) : cell);
                 }
                 return in;
             }

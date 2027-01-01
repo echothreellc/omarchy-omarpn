@@ -240,8 +240,8 @@ Both eigenvalue commands reject complex pairs until Phase 8.
 ### 8. Complex vectors and matrices
 
 Phase 8 is a separate extension to the completed seven-phase plan.
-All six stages are open. Before assigning semantics to DOT or TRN,
-verify both on the HP 48GX and record the results using the
+See the [roadmap](../../ROADMAP.md#vectors-and-matrices) for milestone status.
+Verify HP 48GX behavior using the
 [command verification guide](../development/DEVELOPMENT.md#command-verification).
 
 Prefer existing keys and shortcuts throughout Phase 8. Keep the balanced

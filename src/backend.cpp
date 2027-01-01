@@ -174,7 +174,9 @@ QVariantMap Backend::typedValues(bool includeRegisters) const {
             shape.append(value.columns);
             QVariantList row;
             for (const auto &cell : value.items) {
-                row.append(cell.operand());
+                if (cell.isComplex())
+                    row.append(QVariantMap{{"type", "complex"}, {"real", cell.text}, {"imaginary", cell.imaginary}});
+                else row.append(cell.operand());
                 if (value.isMatrix() && row.size() == value.columns) {
                     values.append(QVariant(row));
                     row.clear();
@@ -316,6 +318,10 @@ const QStringList Backend::inputFlags{"alg", "α", "alpha", "v"};
 bool Backend::validateValue(Value &value, quint32 header, int base) {
     if (value.isArray()) {
         for (auto &cell : value.items) {
+            if (cell.isComplex()) {
+                if (!validateValue(cell, header, base)) return false;
+                continue;
+            }
             Value parsed;
             if (!parseCell(cell.operand(), parsed) || !(cell == parsed)) return false;
         }
@@ -504,7 +510,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     auto &dataSet = s.observations;
     if (dataSet.items.size() == 1 && dataSet.items.first().isMatrix()) {
         dataSet = dataSet.items.takeFirst();
-        if (dataSet.columns < 2 || !validate(dataSet)) return false;
+        if (dataSet.complexArray() || dataSet.columns < 2 || !validate(dataSet)) return false;
     } else if (!dataSet.items.isEmpty()) {
         dataSet.columns = 1;
         for (auto &value : dataSet.items)
@@ -1078,12 +1084,18 @@ bool Backend::readArray(QList<QStringList> &rows, bool &vector, bool statistics)
     vector = x.isVector();
     for (const auto &cell : x.items) {
         if (rows.isEmpty() || rows.constLast().size() == x.columns) rows.append(QStringList{});
-        rows.last().append(cell.operand());
+        rows.last().append(cell.isComplex() ? numbers({cell}, {}, true).first() : cell.operand());
     }
     return true;
 }
 
 bool Backend::parseCell(const QString &token, Value &cell) {
+    if (token.startsWith('(')) {
+        const auto pair = Decimal::parseComplex(token);
+        if (pair.error != Decimal::Error::None) return false;
+        cell = Value::complex(pair.real, pair.imaginary);
+        return true;
+    }
     cell = Value::real({});
     if (token.contains('/') && !token.contains("π")) {
         const auto f = Decimal::parseFraction(token);
@@ -1123,6 +1135,7 @@ bool Backend::parseArray(const QString &text, Value &value) {
             value.items.append(cell);
         }
     }
+    value.promoteCells();
     return true;
 }
 
@@ -1301,6 +1314,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
         if (object->isArray() && !replacement.prepareCell()) return tr("Invalid number");
         auto updated = *object;
         updated.items[index - 1] = replacement;
+        if (updated.isArray()) updated.promoteCells();
         int budget = listLimit;
         if (updated.isList() && !fitsList(updated, listDepth, budget)) return tr("Invalid list");
         *object = updated;
@@ -1343,7 +1357,14 @@ int Backend::Value::positiveIndex() const {
 }
 
 // Every stored cell must round-trip through the numeric array literal grammar.
+void Backend::Value::promoteCells() {
+    if (!std::any_of(items.cbegin(), items.cend(), [](const Value &v) { return v.isComplex(); })) return;
+    for (auto &cell : items)
+        if (!cell.isComplex()) cell = complex(cell.text, "0");
+}
+
 bool Backend::Value::prepareCell() {
+    if (isComplex()) return true;
     if (!isUnitlessReal() || fraction.contains("π") || fraction.startsWith("≈")) return false;
     if (exact() && !fraction.contains('/')) fraction += "/1";
     return true;
@@ -1431,6 +1452,7 @@ QString Backend::constructArray(const QString &key, Scopes *scopes, int &remaini
         if (key == "idn")
             for (int i = 0; i < count; i += columns + 1) result.items[i] = Value::real("1");
     }
+    result.promoteCells();
     if (named) *source = result;
     else {
         state.lastArgs = binary ? QList<Value>{target, x} : QList<Value>{x};
@@ -1476,6 +1498,7 @@ Backend::Value Backend::Value::assemble(const QList<Value> &parts, bool byColumn
         for (auto &cell : result.items)
             if (!cell.prepareCell()) return {};
     }
+    result.promoteCells();
     return result;
 }
 
@@ -1523,6 +1546,7 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
         if (source < 0) return tr("Invalid array index");
         if (!args[1].isUnitlessReal()) return tr("Invalid number");
         const auto factor = args[1].magnitude();
+        if (array.complexArray()) return tr("Invalid number");
         const int width = array.isMatrix() ? array.columns : 1;
         auto result = array;
         for (int j = 0; j < width; ++j) {
@@ -1605,6 +1629,7 @@ QString Backend::blockCommand(bool replace, int &remaining) {
             else result.items.append(array.items[offset]);
         }
     }
+    result.promoteCells();
     state.stack.append(result);
     return {};
 }
@@ -1612,6 +1637,7 @@ QString Backend::blockCommand(bool replace, int &remaining) {
 QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
     auto &s = state.stack;
     const auto &a = s.constLast();
+    if (a.complexArray()) return tr("Invalid number");
     if (!a.isMatrix()) return tr("Invalid array");
     const int m = a.rowCount(), n = a.columns;
     const bool eigen = key == "egv" || key == "egvl";
@@ -1655,6 +1681,7 @@ QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
     const bool scalar = key == "det" || key == "trace" || key == "rank" || key == "cond";
     int columns = scalar ? 0 : n;
     bool vector = false;
+    if (a.complexArray() || (solve && state.stack.at(state.stack.size() - 2).complexArray())) return tr("Invalid number");
     QStringList cells, rhs;
     if (solve) {
         const auto &b = state.stack.at(state.stack.size() - 2);
@@ -1692,6 +1719,7 @@ QString Backend::matrixProduct(int depth, int &remaining) {
     auto &s = state.stack;
     const auto &left = s.at(s.size() - 2);
     const auto &right = s.constLast();
+    if (left.complexArray() || right.complexArray()) return tr("Invalid number");
     const int inner = left.columns;
     const int rows = left.rowCount();
     const int columns = right.isVector() ? 1 : right.columns;
@@ -1737,6 +1765,7 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     if (scale && !right.isUnitlessReal()) return tr("Invalid number");
     if (binary && !scale && (!right.isArray() || left.isMatrix() != right.isMatrix()))
         return tr("Invalid number");
+    if (left.complexArray() || right.complexArray()) return tr("Invalid number");
     const int n = left.items.size();
     if (binary && !scale && (n != right.items.size() || left.columns != right.columns))
         return left.isMatrix() ? tr("Invalid array dimensions") : tr("Vector lengths must match");
@@ -1824,7 +1853,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     // Desktop draft commits and selectors never consume pending entry or stack space.
     if (key == "replaceStatistics") {
         Value replacement;
-        if (!payload.startsWith("[[") || !parseArray(payload, replacement)) return tr("Invalid array");
+        if (!payload.startsWith("[[") || !parseArray(payload, replacement) || replacement.complexArray()) return tr("Invalid array");
         if (replacement.columns == 1) {
             const auto previous = state.observations.statisticsMatrix();
             for (int i = 0; i < replacement.items.size(); ++i) {
@@ -2043,7 +2072,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (s.isEmpty()) return tr("Need X value");
             const auto &x = s.constLast();
             if (key == "stosig" && !x.isMatrix()) return tr("Invalid array");
-            if (!x.isArray() && !x.isUnitlessReal()) return tr("Invalid number");
+            if (x.complexArray() || (!x.isArray() && !x.isUnitlessReal())) return tr("Invalid number");
             const int width = x.isArray() ? x.columns : 1;
             if (key == "stosig") data = Value::array(true);
             if (data.columns && data.columns != width) return tr("Invalid array dimensions");
