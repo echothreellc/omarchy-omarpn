@@ -8,7 +8,9 @@ These documents describe proposed changes and the decisions behind implemented f
 | [Function cards](FUNCTION_CARDS.md) | Switch the desktop programmer row between sets of six keys and their shifted legends. |
 | [History](HISTORY.md) | Desktop calculation tape, search and individual deletion. |
 | [Variables](VARIABLES.md) | Named desktop memory, inline STO/RCL, VAR softkeys and A–F storage semantics. |
+| [Calculator personalities](CALCULATOR_PERSONALITIES.md) | Shared engine, mode switching, evaluation conventions and history across RPN, ALG and FUN. |
 | [Algebraic entry and RPN/ALG switching](ALGEBRAIC_MODE.md) | Single-tick calculations, terminal modes, MCP expressions and /ask review. |
+| [Functional Mode](FUNCTIONAL_MODE.md) | Native numerical expressions with bracketed calls and RPN, ALG and FUN switching. |
 | [Cross-platform support](CROSS_PLATFORM.md) | Start with native macOS terminal clients via Homebrew, then cover Windows, desktop and mobile ports. |
 | [Source organization and refactoring](REFACTOR.md) | Group sources by responsibility and use an architectural audit to prioritize internal changes. |
 | [Terminal containers](TERMINAL_CONTAINERS.md) | Deliver the CLI and TUI on macOS and Windows with a shared persistent Docker profile. |

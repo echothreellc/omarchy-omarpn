@@ -4,6 +4,9 @@ Proposed for review. RPN remains the default. Both entry styles use the same
 calculator, stack, variables, angle settings and undo history. The desktop
 keypad and its bindings stay unchanged.
 
+See [Calculator personalities](CALCULATOR_PERSONALITIES.md) for the shared
+terminal and engine contract across RPN, ALG and [FUN](FUNCTIONAL_MODE.md).
+
 ## Single-Tick Algebraic Entry
 
 In an interactive RPN prompt, start a calculation with one apostrophe and
@@ -127,8 +130,9 @@ MCP algebraic support can ship as soon as the shared expression compiler
 and restricted MCP execution path are ready. It does not depend on
 single-tick entry, CLI or TUI mode switching, or changes to `/ask`.
 
-Add a stateless `calculate_expression` tool alongside [calculate](../manual/mcp.md)
-across stdio, Unix sockets and HTTP. Tool choice selects notation per call.
+Add `calculate_algebraic` alongside `calculate_rpn` under the
+[MCP personality contract](MCP.md#proposed-personality-tools).
+Tool choice selects notation per call.
 Never switch a connection or share a terminal session.
 
 ```json
@@ -136,14 +140,14 @@ Never switch a connection or share a terminal session.
 ```
 
 Return the same real string result (`"5"`) and metadata as the equivalent
-`calculate` request. Require a bounded expression string, reject unknown
+`calculate_rpn` request. Require a bounded expression string, reject unknown
 fields, and reuse `angleUnit` and `significantDigits` validation. Require
 an angle unit for trig. Keep all existing token and typed tools unchanged.
 
 Expose a syntax-only compiler from the core. Limit source bytes before
 parsing and enforce nesting, token and work budgets during compilation.
 Lower permitted terms to canonical tokens for the existing restricted
-`calculate` path in `src/mcp/calculate.cpp`. Validate every generated token
+`calculate_rpn` path in `src/mcp/calculate.cpp`. Validate every generated token
 and charge expanded operations. For unary minus emit zero, operand, subtract
 with explicit grouping in the compiled order. Reject names, user calls,
 definitions, aliases outside the approved vocabulary, quotes and programs.

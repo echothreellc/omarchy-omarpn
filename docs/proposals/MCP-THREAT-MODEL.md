@@ -7,6 +7,19 @@ listener and stateless arithmetic have regression tests. See the
 [package evidence](#phase-46-local-release-review) before release.
 [T003](#t003-local-http-server-identity) has a scoped acceptance extended in the [Phase 4 review](#phase-4-review).
 
+## Personality tools
+
+Before exposing the [proposed tools](MCP.md#proposed-personality-tools),
+verify that discovery lists `calculate_rpn` and omits `calculate`. Confirm
+that calls using the removed name fail before reaching the evaluator and
+a subsequent valid `calculate_rpn` call succeeds.
+Bound expression bytes before parsing and enforce nesting, token and work
+limits during compilation. Validate every generated operation and charge
+all expanded work to the request. Reject unknown tools and unsupported
+syntax without fallback. Never invoke terminal commands, resolve session
+bindings or retain mode between requests. Test these boundaries on every
+transport before extending the release review.
+
 ## Decisions before implementation
 
 1. **Limit the local HTTP trust claim.** A bearer proves possession to the

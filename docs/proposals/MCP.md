@@ -539,7 +539,7 @@ ChatGPT check. Both checks are required for the combined interoperability claim.
 Publish [MCP tool schemas](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 with operand order, stack effects, units, precision, examples, resource limits
 and side effects. List only implemented, enabled capabilities. An agent should
-be able to choose `calculate` for arithmetic without knowing the app's name.
+be able to choose `calculate_rpn` for RPN arithmetic without knowing the app's name.
 The first tool could describe itself this way.
 
 > Evaluate a decimal calculation using an ordered list of reverse Polish
@@ -547,12 +547,47 @@ The first tool could describe itself this way.
 > operator. For division, supply the numerator first. Returns one real value
 > as a string. Each call starts with an empty stack.
 
+### Proposed personality tools
+
+Select the [personality](CALCULATOR_PERSONALITIES.md) by tool name on
+each call over stdio, Unix sockets and HTTP. Each example returns 5.
+
+| Tool | Arguments |
+| --- | --- |
+| `calculate_rpn` | `{"tokens":["3","3","*","4","4","*","+","sqrt"]}` |
+| [`calculate_algebraic`](ALGEBRAIC_MODE.md#mcp-servers) | `{"expression":"sqrt(3^2+4^2)"}` |
+| [`calculate_functional`](FUNCTIONAL_MODE.md#mcp-servers) | `{"expression":"Sqrt[3^2+4^2]"}` |
+
+Rename `calculate` to `calculate_rpn` in a breaking release. Preserve the
+token schema, handler, validation, results, metadata, errors and limits.
+Remove the old name from discovery and dispatch in the same release.
+Keep typed tools and `list_operations` available.
+
+Document the rename in the release notes and migration guide. Clients
+that cache discovery should refresh `tools/list`. Update hardcoded calls
+to use `calculate_rpn` with the same arguments.
+
+Each call starts empty and returns one real result. Expression tools
+accept a bounded `expression` and the existing `significantDigits` option.
+Reject unknown fields. Require explicit `angleUnit` for trigonometry.
+RPN and ALG accept `deg`, `rad` or `grad`. FUN accepts only `rad`.
+Return the same structured and text results as equivalent RPN calls.
+
+Compile expressions into the existing restricted RPN evaluator under the
+[proposed safeguards](MCP-THREAT-MODEL.md#personality-tools). Expose each
+tool only when implemented. Test discovery and calls on every transport,
+including rejection of `calculate` as an unknown tool, equivalent results across
+grammars, malformed inputs, limits and interleaved independent clients.
+Update the manual, schemas and harness with each addition. Earlier
+inventories, pilot comparisons and transcripts below retain their original
+tool names.
+
 ### RPN for agents
 
 **Decision.** Keep RPN as the canonical calculation language. Make operand
-order, stack effects and domains easy for agents to discover. Consider
-another language only if comparative tests show a compelling need that
-better examples, discovery and errors cannot address.
+order, stack effects and domains easy for agents to discover. The proposed
+expression tools add input grammars while retaining RPN operations and
+the existing token array contract for RPN clients.
 
 The [public tool contract](../manual/mcp.md#public-tool-contract) covers
 all ten local tools and both protocol revisions.
@@ -583,7 +618,7 @@ agent can correct the request without disclosing operands.
 The following contract describes the Phase 3 prototype. Only the token
 array is available today.
 
-Example `calculate` arguments and returned `structuredContent`, omitting the
+Example `calculate_rpn` arguments and returned `structuredContent`, omitting the
 MCP envelope. Mirror the structured result in the text content for clients
 that require it.
 
@@ -681,7 +716,7 @@ require separate reviews for state or program access.
 | `get_display`, `get_stack` | Return formatted rows and modes or typed stored values, bottom to top with X last. Report entry separately. |
 | `run_steps` | Apply one bounded sequence of reviewed stack operations. Optionally return an indexed, size-limited trace. |
 | `press_keys` | Interpret reviewed physical key IDs through [keypad.cpp](../../src/keypad.cpp). Check the resolved action after every shift. |
-| `set_base`, `set_angle` | Set BIN/OCT/DEC/HEX or DEG/RAD/GRAD explicitly. Keep `calculate` independent of these settings. |
+| `set_base`, `set_angle` | Set BIN/OCT/DEC/HEX or DEG/RAD/GRAD explicitly. Keep `calculate_rpn` independent of these settings. |
 | `get_memory`, `undo` | Inspect only this calculator's registers, or reverse its latest successful transaction. |
 | `trace_program` | Optionally inspect a validated, bounded in-memory subset. No general script runner. |
 
@@ -739,7 +774,7 @@ backend execution through a convenience tool.
 
 ## Private transactions and recovery
 
-Stateless `calculate` always starts empty. Later, `open_calculator` allocates
+Stateless `calculate_rpn` always starts empty. Later, `open_calculator` allocates
 private in-memory state and returns an opaque, unguessable handle to a
 trusted host component. Keep secret handles outside model context. Resolve
 model-visible references within the caller’s grant. Require isolated
