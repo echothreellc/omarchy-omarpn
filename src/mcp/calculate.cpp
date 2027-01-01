@@ -94,6 +94,35 @@ QJsonObject calculate(const QJsonObject &arguments, const std::atomic_bool &canc
     return failure("INVALID_ARGUMENT", "Calculation unavailable.");
 }
 
+#ifndef MCP_PILOT
+static QJsonObject expressionTool() {
+    auto tool = toolDescription();
+    tool["name"] = "calculate_algebraic";
+    tool["description"] = "Evaluate one real expression such as sqrt(3^2+4^2). "
+        "Use explicit multiplication, ^ for powers, parentheses and lowercase function names. "
+        "Use angleUnit for trigonometry. Decimal literals only, no variables. "
+        "Maximum 4096 UTF-8 bytes, 1024 compiled tokens and 4096 work units.";
+    auto input = tool["inputSchema"].toObject();
+    auto props = input["properties"].toObject();
+    props.remove("tokens");
+    props["expression"] = QJsonObject{{"type", "string"}, {"minLength", 1}, {"maxLength", 4096}};
+    input["properties"] = props;
+    input["required"] = QJsonArray{"expression"};
+    tool["inputSchema"] = input;
+    return tool;
+}
+
+static QJsonObject expressionCall(QJsonObject args, const std::atomic_bool &cancelled, QDeadlineTimer deadline) {
+    const auto source = args.take("expression").toString();
+    if (source.isEmpty() || source.toUtf8().size() > 4096 || args.contains("tokens"))
+        return failure("INVALID_ARGUMENT", "Expected one expression of up to 4096 UTF-8 bytes.");
+    const auto tokens = Backend::expressionTokens(source);
+    if (tokens.isEmpty()) return failure("INVALID_ARGUMENT", "Invalid expression.");
+    args["tokens"] = QJsonArray::fromStringList(tokens);
+    return calculate(args, cancelled, deadline);
+}
+#endif
+
 const QJsonArray &tools() {
     static const auto descriptions = [] {
         QJsonArray result{toolDescription(), QJsonObject{
@@ -107,6 +136,7 @@ const QJsonArray &tools() {
 #ifdef MCP_PILOT
         return Pilot::tools(result);
 #else
+        result.append(expressionTool());
         return result;
 #endif
     }();
@@ -158,6 +188,7 @@ QJsonObject executeTool(const QString &name, const QJsonObject &arguments,
     if (name == "calculate_rpn") return Pilot::evaluate(arguments, cancelled, deadline);
 #else
     if (name == "calculate_rpn") return calculate(arguments, cancelled, deadline);
+    if (name == "calculate_algebraic") return expressionCall(arguments, cancelled, deadline);
     for (const auto &tool : typedTools()) {
         if (name != tool.schema["name"]) continue;
         if (arguments.size() != 1 || !arguments["tokens"].isArray())

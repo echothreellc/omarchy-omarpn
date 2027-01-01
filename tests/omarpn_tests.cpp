@@ -188,6 +188,12 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void compiledExpressions() {
+        QCOMPARE(Backend::expressionTokens("sq(3)+4"), QStringList({"3", "square", "4", "+"}));
+        for (const auto &bad : {"x", "f(x)=x", "f(1)", "((2"})
+            QVERIFY(Backend::expressionTokens(bad).isEmpty());
+    }
+
     void directExpression() {
         Backend b;
         b.press("paste", "7");

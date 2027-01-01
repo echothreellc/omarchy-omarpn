@@ -60,6 +60,8 @@ public:
     static const QStringList inputFlags;
     struct SourceRange { qsizetype start, end; };
     static QStringList algebraFunctions();
+    // Syntax only. The receiving profile must validate every generated token.
+    static QStringList expressionTokens(const QString &source);
     QString expression(const QString &source, SourceRange *at = nullptr);
     static QStringList tokenize(const QString &line, bool groupLists = true,
                                 QList<SourceRange> *ranges = nullptr);

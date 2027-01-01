@@ -70,6 +70,7 @@ the application version. There is no automatic downgrade.
 | Tool | Input | Successful structured content |
 | --- | --- | --- |
 | `list_operations` | Optional string `query` | `ok` and an `operations` array with canonical tokens, tools, inputs, results, limits and examples |
+| `calculate_algebraic` | `{"expression":"sqrt(3^2+4^2)"}`, optional `significantDigits` and `angleUnit` | Same as `calculate_rpn` |
 | `calculate_rpn` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
 | `calculate_quantity` | Quantities and operators | Quantity with `value` and `unit` |
 | `calculate_exact` | Integer or fraction tokens and operators | Reduced fraction with `numerator` and `denominator` |

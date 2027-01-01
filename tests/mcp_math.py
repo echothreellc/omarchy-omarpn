@@ -60,6 +60,20 @@ def verify(client):
     assert {op["tool"] for op in operations} == set(OPERATIONS)
     for tool in tools:
         name = tool["name"]
+        if name == "calculate_algebraic":
+            assert tool["inputSchema"]["required"] == ["expression"]
+            def expr(text, **kwargs):
+                args = dict(expression=text, **kwargs)
+                return invoke(client, serial, "tools/call", name=name, arguments=args)["structuredContent"]
+            assert expr("sqrt(3^2+4^2)") == call("calculate_rpn", ["5"])
+            assert expr("-2^2") == call("calculate_rpn", ["-4"])
+            assert expr("sin(90)", angleUnit="deg") == call("calculate_rpn", ["1"])
+            for bad in ("sin(90)", "x", "foo(1)", "f(x)=x", "1/0", "dup", "1"*4097,
+                        "("*70 + "1" + ")"*70, "+".join(["1"]*513)):
+                assert not expr(bad)["ok"], bad
+            assert not expr("5", tokens=["1"])["ok"]
+            assert not expr("5", profile="Story")["ok"]
+            continue
         if name == "list_operations":
             continue
         assert [op["token"] for op in operations if op["tool"] == name] == OPERATIONS[name]

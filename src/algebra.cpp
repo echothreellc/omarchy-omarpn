@@ -132,6 +132,17 @@ public:
     }
 };
 
+QStringList Backend::expressionTokens(const QString &source) {
+    Algebra parsed;
+    if (!parsed.parse("'" + source + "'") || !parsed.function.isEmpty()) return {};
+    QStringList result;
+    for (const auto &term : parsed.terms) {
+        if (term.kind == Term::Variable || term.kind == Term::Call) return {};
+        result.append(term.text == "sq" ? "square" : term.text);
+    }
+    return result;
+}
+
 QString Backend::expression(const QString &source, SourceRange *at) {
     Algebra parsed;
     const bool valid = parsed.parse("'" + source + "'", true) && parsed.function.isEmpty();
