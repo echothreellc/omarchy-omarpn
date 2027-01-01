@@ -409,10 +409,10 @@ responses for explicit OUTPUT_LIMIT and subsequent recovery.
 
 ## Complex arrays after Phase 8
 
-**Recommendation.** Keep the [published eight-tool interface](../manual/mcp.md#public-tool-contract)
-stable. Prototype complex vectors and matrices as separate typed tools
-first. Compare them with an explicit extension to the two array tools
-before publishing either design. This proposal grants no new operations.
+**Decision.** Add two dedicated array tools and preserve the eight
+existing contracts. See [the comparison](#49g-interface-decision) and the
+[public examples](../manual/mcp.md#complex-arrays). The original interface
+options and qualification criteria follow.
 
 The [Codex replication](../development/mcp-pilot.md#decision-after-codex-replication)
 found no task wins for a unified calculator and higher input usage.
@@ -493,11 +493,11 @@ agent comparison is opt-in and outside CI.
 - [x] 4.9E Qualify determinant, inverse, square division and least squares.
 - [x] 4.9F Measure workloads, cancellation, response size and recovery.
 - [x] 4.9G Compare contracts against the existing catalog and select one.
-- [ ] 4.9H Integrate discovery, approval tests, transports and documentation.
+- [x] 4.9H Integrate discovery, approval tests, transports and documentation.
 
 ### 4.9A contract
 
-One call accepts one postfix instruction. The dedicated candidates are
+One call accepts one postfix instruction. The dedicated tools are
 `calculate_complex_vector` and `calculate_complex_matrix`. The alternative
 uses the existing names and wraps each operand in `{"complex": ...}`.
 Never route by inspecting the first cell. Require one-dimensional vectors
@@ -507,7 +507,7 @@ Report shape errors at the operator. Return no partial array on failure.
 
 A cell is a real decimal string or an object with exactly `real` and
 `imaginary` decimal strings. Allow scientific notation for stored results.
-Use at most 64 mantissa digits and bound decimal exponents and the
+Use at most 64 significant digits and bound decimal exponents and the
 effective powers of ten before forming rationals. Publish 64 significant
 digits per coordinate. Complex arrays use `complex_vector` or
 `complex_matrix` as the result type with reusable cells under `value`.
@@ -561,7 +561,9 @@ returned the same structured results through the dedicated catalog.
 | Dedicated tools | 8 | 14,320 | 2,517 |
 | Explicit wrappers | 6 | 14,000 | 2,729 |
 
-The small discovery saving does not justify changing generated real
+The offline schema counter measured 2,154 tokens for dedicated names,
+descriptions and inputs against 2,082 for the wrapper design with
+`o200k_base`. The small discovery saving does not justify changing generated real
 clients or making the result domain depend on an input wrapper. These
 are compact JSON measurements of schemas and call arguments. The
 wrapper is an offline adapter, with no independent server or live model.

@@ -524,3 +524,23 @@ subsequently verified native x86_64 and aarch64 packages. Both installations
 preserved agent settings, left no background server and passed all 88
 transport cases. This closes the packaging check. Native performance and
 hostile multi-user deployment remain separate questions.
+
+### Phase 4.9 complex arrays
+
+The two new calculation tools have the same stateless authority as the
+existing typed operations. The original real tools still reject complex
+cells. Both adapters accept structured numeric operands and canonical
+operators only. Neither dispatches calculator programs or stores values.
+
+- **T002, T013, T015.** Compare discovery with the independent approval
+  list on both protocol revisions. Check invalid cells after valid prefixes,
+  unexpected fields, mixed shapes and recovery with a clean call.
+- **T004, T008, T016.** Apply the [array limits](MCP-MATH.md#49f-admission-and-recovery)
+  before multiplication or rational elimination. Account for both real
+  and imaginary components, the doubled block shape and both copies of the
+  result. Retain the shared queue, request and reply limits. Cancellation
+  can be delayed during an exact projection. The measured samples cover
+  local x86-64 runs and leave native ARM64 measurements open.
+- **T006, T009.** The typed calls remain outside scalar operand tracing.
+  Use the approved tool name and error code for diagnostics. No new
+  transport or authentication behavior is part of the array extension.

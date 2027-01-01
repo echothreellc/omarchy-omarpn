@@ -281,7 +281,6 @@ TypedTool vectorTool() {
 
 using Matrix = QList<QStringList>;
 
-#ifdef MCP_COMPLEX_PREVIEW
 // Array coordinates stay paired in the order used by the exact decimal kernels.
 const QString componentPattern = R"(^[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?$)";
 constexpr int componentLength = 72;
@@ -532,7 +531,6 @@ TypedTool complexMatrixTool() {
          operation("/","Square solve A x = b","b A","complex_matrix",{b,square,"/"}),
          operation("lsq","Minimum-norm least squares","b A","complex_matrix",{b,square,"lsq"})}, complexMatrices);
 }
-#endif
 
 TypedTool complexTool() {
     const auto literal = objectSchema({{"real", numberSchema()}, {"imaginary", numberSchema()}});
@@ -727,11 +725,9 @@ TypedTool matrixTool() {
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool()
-#ifdef MCP_COMPLEX_PREVIEW
-        , complexVectorTool(), complexMatrixTool()
-#endif
-    };
+    static const QList<TypedTool> tools{
+        quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool(),
+        complexVectorTool(), complexMatrixTool()};
     return tools;
 }
 }

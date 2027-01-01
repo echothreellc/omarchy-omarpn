@@ -3,6 +3,7 @@ from collections import Counter
 from pathlib import Path
 import sys
 
+from mcp_approved import TOOLS
 from mcp_agent import CASES, grade, schedule, trial, compact, reconcile
 from tempfile import TemporaryDirectory
 from mcp_pilot import typed
@@ -57,7 +58,7 @@ def check(a, b):
             calls.append(dict(function=dict(name=name if side == "A" else "calculate", arguments=args)))
 
         def chat(body):
-            assert len(body["tools"]) == (8 if side == "A" else 2)
+            assert [t["function"]["name"] for t in body["tools"]] == (TOOLS if side == "A" else TOOLS[:2])
             if calls:
                 return {"message": {"tool_calls": [calls.pop(0)]}}
             return {"message": {"content": steps[-1][2] if steps else "MAPLE"}}

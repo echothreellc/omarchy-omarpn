@@ -123,7 +123,7 @@ log are stored next to the DMG. Credentials stay in Keychain.
 
 ## Native MCP
 
-The native server supports the same eight tools over stdio, private Unix
+The native server supports the same ten tools over stdio, private Unix
 sockets and authenticated loopback HTTP. Run from the repository root.
 
 ```sh

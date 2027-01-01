@@ -127,6 +127,26 @@ def systems(call):
     assert run([[pair(0, 1)]], "inv")["result"]["value"] == [[pair(0, -1)]]
 
 
+def check_inverse(call):
+    # Independent 90-digit multiplication catches rounding hidden by display text.
+    from decimal import Decimal, localcontext
+
+    a = [[pair(1, 1), pair(2)], [pair(3), pair(4, -1)]]
+    inverse = call("calculate_complex_matrix", [a, "inv"])["result"]["value"]
+    with localcontext() as context:
+        context.prec = 90
+        for i, row in enumerate(a):
+            for j, column in enumerate(zip(*inverse, strict=True)):
+                real = imag = Decimal(0)
+                for x, y in zip(row, column, strict=True):
+                    r, s = Decimal(x["real"]), Decimal(x["imaginary"])
+                    u, v = Decimal(y["real"]), Decimal(y["imaginary"])
+                    real += r*u - s*v
+                    imag += r*v + s*u
+                assert abs(real - int(i == j)) < Decimal("1e-62")
+                assert abs(imag) < Decimal("1e-62")
+
+
 def workloads(call):
     # The client includes both text and structured content in the wire reply.
     import random
@@ -249,6 +269,7 @@ def verify(binary, baseline=None):
         vectors(call)
         matrices(call)
         systems(call)
+        check_inverse(call)
         workloads(call)
     cancellation(binary)
 

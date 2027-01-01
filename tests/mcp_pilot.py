@@ -25,6 +25,8 @@ def server(binary):
 
 
 def typed(name, tokens):
+    if name.startswith("calculate_complex_"):
+        return [{name.removeprefix("calculate_"): a} for a in tokens[:-1]] + tokens[-1:]
     if name != "calculate_exact":
         return tokens
     return [x if x in OPERATIONS[name] else {"fraction": x} for x in tokens]

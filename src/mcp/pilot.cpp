@@ -11,6 +11,8 @@ QString domain(const QJsonArray &tokens) {
     const auto first = tokens.first();
     if (first.isObject()) {
         const auto obj = first.toObject();
+        if (obj.contains("complex_matrix")) return "complex_matrix";
+        if (obj.contains("complex_vector")) return "complex_vector";
         if (obj.contains("fraction")) return "exact";
         if (obj.contains("unit")) return "quantity";
         return "complex";
@@ -48,6 +50,12 @@ QJsonArray tools(QJsonArray descriptions) {
         if (name == "calculate_exact")
             literal = {{"type", "object"}, {"required", QJsonArray{"fraction"}},
                        {"additionalProperties", false}, {"properties", QJsonObject{{"fraction", literal}}}};
+        if (name.startsWith("calculate_complex_")) {
+            const auto field = name.mid(10);
+            text += " Wrap each " + field + " operand in an object keyed by " + field + ". ";
+            literal = {{"type", "object"}, {"required", QJsonArray{field}},
+                       {"additionalProperties", false}, {"properties", QJsonObject{{field, literal}}}};
+        }
         // Statistics use the vector literal shape with a stricter execution limit.
         if (name != "calculate_statistics") items.append(literal);
         for (const auto op : t.operations)
@@ -74,6 +82,12 @@ QJsonObject operation(QJsonObject entry) {
     auto keywords = entry["keywords"].toArray();
     keywords.append(entry["domain"]);
     entry["keywords"] = keywords;
+    if (tool.startsWith("calculate_complex_")) {
+        auto example = entry["example"].toArray();
+        for (int i = 0; i + 1 < example.size(); ++i)
+            example[i] = QJsonObject{{tool.mid(10), example.at(i)}};
+        entry["example"] = example;
+    }
     if (tool == "calculate_exact") {
         QJsonArray example;
         for (const auto token : entry["example"].toArray()) {
@@ -94,6 +108,14 @@ QJsonObject evaluate(const QJsonObject &arguments, const std::atomic_bool &cance
         if (tool.schema["name"] != "calculate_" + kind) continue;
         if (tokens.size() > tool.schema["inputSchema"]["properties"]["tokens"]["maxItems"].toInt())
             return failure("TOKEN_LIMIT", "Too many tokens.");
+        if (kind.startsWith("complex_")) {
+            for (int i = 0; i + 1 < tokens.size(); ++i) {
+                const auto obj = tokens.at(i).toObject();
+                if (obj.size() != 1 || !obj[kind].isArray())
+                    return failure("INVALID_TOKEN", "Wrap each complex array in its domain object.", i);
+                tokens[i] = obj[kind];
+            }
+        }
         if (kind == "exact") {
             for (int i = 0; i < tokens.size(); ++i) {
                 if (arithmetic(tokens[i])) continue;

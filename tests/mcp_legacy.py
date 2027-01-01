@@ -57,6 +57,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post(port, token, call)["structuredContent"]["error"]["code"] == "INVALID_TOKEN"
         call["params"]["arguments"]["tokens"] = ["8", "2", "/"]
         assert post(port, token, call)["structuredContent"]["result"]["value"] == "4"
+        call["params"] = {"name": "calculate_complex_vector", "arguments": {
+            "tokens": [[{"real": "0", "imaginary": "1"}], ["2"], "dot"]}}
+        assert post(port, token, call)["structuredContent"]["result"] == {
+            "type": "complex", "real": "0", "imaginary": "2"}
+        call["params"] = {"name": "calculate_complex_matrix", "arguments": {
+            "tokens": [[[{"real": "1", "imaginary": "2"}]], "trn"]}}
+        assert post(port, token, call)["structuredContent"]["result"]["value"] == [
+            [{"real": "1", "imaginary": "-2"}]]
         # Both protocol revisions expose the same stateless tool contract.
         call["params"] = {"name": "list_operations", "arguments": {}}
         operations = post(port, token, call)["structuredContent"]["operations"]

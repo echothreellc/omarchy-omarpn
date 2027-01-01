@@ -3,7 +3,7 @@
 **Proposal.** `omarpn-mcp` is a standalone calculator frontend for agents, alongside
 `omarpn-cli` and `omarpn-tui`. The [restricted evaluator](../../src/restricted.cpp)
 and the [Phase 1 listener](../development/DEVELOPMENT.md#local-mcp-server)
-support read-only discovery and seven stateless RPN calculation tools. See the
+support read-only discovery and nine stateless RPN calculation tools. See the
 [local setup and harness guide](../manual/mcp.md).
 Review the [threat model](MCP-THREAT-MODEL.md) and the [roadmap](../../ROADMAP.md#local-mcp-server).
 
@@ -555,7 +555,7 @@ another language only if comparative tests show a compelling need that
 better examples, discovery and errors cannot address.
 
 The [public tool contract](../manual/mcp.md#public-tool-contract) covers
-all eight local tools and both protocol revisions.
+all ten local tools and both protocol revisions.
 Version breaking changes and document migration. This policy
 applies only to MCP tools. Preserve negotiated protocol behavior and the
 desktop, CLI, TUI and Story interfaces.
@@ -1139,6 +1139,15 @@ and a cached vocabulary. The script defaults to `build/encodings` or uses
 python3 -B tests/mcp_schema_cost.py build/omarpn-mcp
 ```
 
+### Phase 4.9 — Complex arrays
+
+The [interface comparison](MCP-MATH.md#49g-interface-decision) selected
+two additional tools. The original eight contracts remain unchanged.
+See [qualification and budgets](MCP-MATH.md#phase-49-delivery) and
+[complex array examples](../manual/mcp.md#complex-arrays). The offline
+unified pilot wraps complex arrays by domain to keep an all-real operand
+unambiguous. The Phase 4.8 measurements above describe the earlier builds.
+
 ### Phase 5 — Authenticated network deployment
 
 **Required acceptance criterion — Phase 4.7 backward compatibility**
@@ -1151,7 +1160,7 @@ python3 -B tests/mcp_schema_cost.py build/omarpn-mcp
   no configuration changes or manual migration.
 - [ ] Exercise native stdio, private Unix sockets and trusted loopback HTTP
   with the existing launch commands, credentials and Codex entries. Verify
-  discovery of all eight tools, schema compatibility, calculation results,
+  discovery of all ten tools, schema compatibility, calculation results,
   refusals, recovery and shutdown on both supported protocol revisions.
 - [ ] Run the isolated stdio profile under Docker and Podman with networking
   disabled. Repeat the local and isolated checks with the service disabled

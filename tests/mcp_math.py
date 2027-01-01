@@ -8,6 +8,7 @@ import sys
 from time import monotonic, sleep
 from types import SimpleNamespace
 
+import mcp_complex
 from mcp_approved import OPERATIONS, TOOLS
 from mcp_harness import client_for, invoke
 
@@ -46,6 +47,9 @@ def verify(client):
         return data
 
     baseline(call)
+    mcp_complex.vectors(call)
+    mcp_complex.matrices(call)
+    mcp_complex.systems(call)
     def search(**args):
         return invoke(client, serial, "tools/call", name="list_operations",
                       arguments=args)["structuredContent"]
