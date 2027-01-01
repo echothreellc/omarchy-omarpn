@@ -634,16 +634,16 @@ static void drawHints(const QStringList &footer, int row = LINES - 1) {
 }
 
 static QList<QStringList> browserHints(bool results) {
-    QStringList actions, secondary;
-    if (results) {
-        actions = {"Enter  " + QObject::tr("Recall"), "→  " + QObject::tr("Edit"),
-                   QObject::tr("Space  Inspect"), "Tab  " + QObject::tr("History")};
-        secondary = {"Ctrl+Y  " + QObject::tr("Copy"), "Alt+Y  " + QObject::tr("Expression")};
-    } else {
-        actions = {QObject::tr("Enter  Review"), "↑↓  " + QObject::tr("Scroll"), "Tab  " + QObject::tr("Results")};
-        secondary = {"Home  " + QObject::tr("Newest"), "End  " + QObject::tr("Oldest")};
-    }
-    actions << QObject::tr("Esc  Back");
+    const auto edit = QObject::tr("Edit");
+    QStringList actions;
+    if (results)
+        actions << "Enter  " + QObject::tr("Recall") << "→  " + edit << QObject::tr("Space  Inspect");
+    else
+        actions << "Enter/→  " + edit;
+    actions << "Tab  " + (results ? QObject::tr("History") : QObject::tr("Results")) << QObject::tr("Esc  Back");
+    const QStringList secondary{"Ctrl+Y  " + QObject::tr("Copy"), "Alt+Y  " + QObject::tr("Expression"),
+                                "↑↓  " + QObject::tr("Scroll"), "Home  " + QObject::tr("Newest"),
+                                "End  " + QObject::tr("Oldest")};
     QList<QStringList> rows;
     // Keep related shortcuts together and leave room for at least one entry.
     const int limit = qMax(1, LINES - 7);

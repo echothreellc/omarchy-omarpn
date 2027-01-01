@@ -467,9 +467,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (view.inspector) {
         auto &selection = *view.inspector;
         const bool result = !selection.result.isEmpty();
-        const int depth = result ? 1 : view.stack.size();
+        const int depth = result || !selection.plain.isEmpty() ? 1 : view.stack.size();
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Inspect) {
-            if (!selection.plain.isEmpty()) {
+            // Browser copy can open selectable text directly, without an underlying inspector.
+            if (!selection.plain.isEmpty() && (!view.panel.isBrowser() || result)) {
                 selection.plain.clear();
                 selection.scroll = 0;
                 return true;

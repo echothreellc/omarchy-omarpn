@@ -301,7 +301,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Type to filter")
         footer = t.expect(b"Oldest")
         plain = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", footer)
-        assert "Enter Review • ↑↓ Scroll • Tab Results • Esc Back".encode() in plain, footer
+        assert "Enter/→ Edit • Tab Results • Esc Back".encode() in plain, footer
+        assert "Ctrl+Y Copy • Alt+Y Expression • ↑↓ Scroll".encode() in plain, footer
         assert "Home Newest • End".encode() in plain, footer
         t.send(b"\033")
         t.expect(b"draft")
@@ -338,7 +339,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"\t\x0c")
         t.expect(b"History [1]")
         t.expect(b"Type to filter")
-        for hint in (b"Review", b"Scroll", b"Results", b"Back", b"Newest", b"Oldest"):
+        for hint in (b"Edit", b"Results", b"Back", b"Copy", b"Expression", b"Scroll", b"Newest", b"Oldest"):
             t.expect(hint)
         t.send(b"\033\x04")
 
@@ -1770,7 +1771,7 @@ else:
         t.expect("Sqrt[25]  →  5".encode())
         t.send(b"2 *\r\x0c")
         t.expect("2 *  →  10".encode())
-        t.send(b"\x12Sqrt[\r\x0c")
+        t.send(b"\033hSqrt[\033OC\x0c")
         t.expect(b"FUN RAD")
         t.send(b"\x07\x0c")
         t.expect(b"RPN DEG")
@@ -1956,6 +1957,21 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
+        t.send(b"/mode fun\rSqrt[ 25 ]\r/mode rpn\rdraft\033hSqrt[ 25\x0c")
+        t.expect(b"[FUN] Sqrt[ 25 ]")
+        t.send(b"\x19")
+        t.expect(b"Copied")
+        assert clipboard.read_bytes() == b"Sqrt[ 25 ]"
+        clipboard.write_bytes(b"reset")
+        t.send(b"\033y\x0c")
+        t.expect(b"History [1]")
+        assert clipboard.read_bytes() == b"Sqrt[ 25 ]"
+        t.send(b"\x07\x0c")
+        t.expect(b"draft")
+        t.send(b"\x15\x04")
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
         t.send(b"49 sqrt\r\033r\x0c")
         t.expect(b"Results [1]")
         t.expect(b"Type to filter")
@@ -2053,6 +2069,14 @@ else:
         t.send(b"\x15\x04")
 
     os.environ["SSH_CONNECTION"] = "remote"
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\rclear\r\033hsqrt\x19\x0c")
+        t.expect(b"49 sqrt")
+        t.expect(b"Clipboard unavailable")
+        t.send(b"\033\x0c")
+        t.expect(b"History [2]")
+        t.send(b"\033\x04")
     with launch("--fresh", "--no-config") as t:
         assert b"\033[?1002h" not in t.expect(b"OmaRPN")
         t.send(b"[[1 2][3 4]]\r" + f11 + b" t\x0c")

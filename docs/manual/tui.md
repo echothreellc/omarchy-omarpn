@@ -359,27 +359,31 @@ Ctrl+R searches history as you type. Repeat Ctrl+R for older matches,
 or use Up and Down. Enter loads a match for review. Press Enter again
 to submit. Esc or Ctrl+G restores the original draft and cursor.
 
-**Alt+H** opens numbered command history. Search and press Enter to edit.
-Home selects the newest match and End selects the oldest. History and
-Results show their shortcuts below the filter and preview.
-Both searches show the saved entry mode beside each match. Accepting a
-match or browsing with Up and Down selects its mode for that draft only.
-Submitting or cancelling the draft returns to your previous mode. For
-example, recall `Sqrt[25]` from RPN, press Enter to get 5, then enter
-`2 *` to get 10. Older entries without a label use the current mode.
-Recall uses the current calculator settings and stack. See [History and autosave](cli.md#history-and-autosave).
+**Alt+H** opens command history and **Alt+R** opens saved results.
+Tab switches between them. Type to filter, use ↑ and ↓ to move, or press
+Home for the newest match and End for the oldest. Esc returns to your draft.
 
-**Alt+R** browses stored results. Tab switches between the two lists.
-In Results, **Enter** pushes the saved value. **→** loads the expression
-for editing in its original mode. Submit or cancel to return to your
-previous mode. Older results without a recorded mode use the current one.
+| Key | History | Results |
+| --- | --- | --- |
+| Enter | Load the command for editing | Push the saved value |
+| → | Edit the command | Edit the expression |
+| Space | Add a space to the filter | Inspect the saved value |
+| Ctrl+Y | Copy the command | Copy the stored value |
+| Alt+Y | Copy the command | Copy the expression |
+
+Copying leaves the draft untouched. The copied text excludes entry numbers
+and mode labels. If the clipboard is unavailable, select the text in the
+terminal and press Esc to return to the browser.
+
+Ctrl+R and Alt+H show the saved mode beside each history match. Editing a
+command or result expression uses its original mode for one draft. Submit
+or cancel to return to your previous mode. Older entries without a recorded
+mode use the current one. Calculations use the current settings, variables
+and stack. See [History and autosave](cli.md#history-and-autosave).
 
 For example, if you calculated `sqrt(side)` in ALG when `side` was 25
 and later changed it to 81, Enter still recalls 5. Press → followed by
 Enter to recalculate and get 9.
-
-Space inspects the saved value. Ctrl+Y copies the value and Alt+Y copies
-its expression.
 
 Open `stack`, `regs`, `vars`, `status`, `/results` or `/history` and
 scroll with arrows or Page Up and Page Down. Esc returns to the prompt.

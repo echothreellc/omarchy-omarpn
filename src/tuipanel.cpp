@@ -556,35 +556,48 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         openPanel(p.id == "Alt+H" ? "Alt+R" : "Alt+H");
         return;
     }
-    if (p.id == "Alt+R" && !p.matches.isEmpty() &&
-        (key == Key::Right || key == Key::Yank || key == Key::CopyExpression ||
-         (key == Key::Text && event.character == ' '))) {
+    const bool editHistory = p.id == "Alt+H" && key == Key::Enter;
+    const bool inspectResult = p.id == "Alt+R" && key == Key::Text && event.character == ' ';
+    if (p.isBrowser() && !p.matches.isEmpty() &&
+        (editHistory || inspectResult || key == Key::Right || key == Key::Yank || key == Key::CopyExpression)) {
         const auto number = p.current().key.toULongLong();
-        const auto rows = engine.results(true);
-        const auto row = std::find_if(rows.cbegin(), rows.cend(),
-                                      [number](const auto &item) { return item.number == number; });
-        if (row == rows.cend()) return;
-        const auto &expression = row->expression;
-        if (key == Key::Right) {
+        QString expression;
+        std::optional<Terminal::Mode> mode;
+        if (p.id == "Alt+H") {
+            const int index = int(number - commands.sessions.history().first);
+            expression = p.current().payload;
+            mode = commands.historyMode(index, commands.mode);
+        } else {
+            const auto rows = engine.results(true);
+            const auto row = std::find_if(rows.cbegin(), rows.cend(),
+                                          [number](const auto &item) { return item.number == number; });
+            if (row == rows.cend()) return;
+            expression = row->expression;
+            mode = row->mode;
+        }
+        if (editHistory || key == Key::Right) {
             draft.replace(0, draft.text.size(), expression.toStdWString());
-            draft.recalled = row->mode;
+            draft.recalled = mode;
             historyIndex = -1;
             view.review = true;
             p = {};
             return;
         }
-        const auto fields = engine.inspectResult(number);
-        if (fields.isEmpty()) return;
-        const auto text = key == Key::CopyExpression ? expression : fields.value("literal").toString();
-        if (key != Key::Text && screen.copyText(text)) return;
-        auto &inspection = view.inspector.emplace();
-        inspection.result = fields;
-        inspection.expression = expression;
-        inspection.expanded = true;
-        if (key != Key::Text) {
+        if (inspectResult) {
+            const auto fields = engine.inspectResult(number);
+            auto &inspection = view.inspector.emplace();
+            inspection.result = fields;
+            inspection.expression = expression;
+            inspection.expanded = true;
+            if (fields.contains("cells")) inspection.array = fields;
+            return;
+        }
+        const auto text = key == Key::Yank && p.id == "Alt+R"
+            ? engine.inspectResult(number).value("literal").toString() : expression;
+        if (!screen.copyText(text)) {
             screen.nativeSelection();
-            inspection.plain = text;
-        } else if (fields.contains("cells")) inspection.array = fields;
+            view.inspector.emplace().plain = text;
+        }
         return;
     }
     if (p.id == "F12" && key == Key::Tab) {
@@ -658,15 +671,6 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     if (item.action == "source") {
         view.source.emplace().load(item.key, item.payload);
         view.source->session = commands.sessions.name();
-        return;
-    }
-    if (item.action == "edit") {
-        const int index = int(item.key.toULongLong() - commands.sessions.history().first);
-        draft.replace(0, draft.text.size(), item.payload.toStdWString());
-        draft.recalled = commands.historyMode(index, commands.mode);
-        historyIndex = -1;
-        view.review = true;
-        p = {};
         return;
     }
     if (item.action == "info") return;
