@@ -1,4 +1,5 @@
 {
+  "Add obj to return a program (rpn), formula (alg) or functional object (fun) for eval. Without obj the reply is a string. Only evaluate trusted input.": "Añade obj para devolver un programa (rpn), una fórmula (alg) o un objeto funcional (fun) para eval. Sin obj la respuesta es una cadena. Evalúa solo entradas de confianza.",
   "Entry modes": "Modos de entrada",
   "Current mode: %1": "Modo actual: %1",
   "Available modes: %1": "Modos disponibles: %1",

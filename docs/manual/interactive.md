@@ -31,16 +31,17 @@ Try these at the prompt.
 | `alg` | Request an algebraic expression. Also accepts RPL objects and programs for HP 48 compatibility. |
 | `fun` | Request one functional expression with case-sensitive names and bracketed calls. |
 | `α` or `alpha` | Request alpha lock. Letters are always available on a terminal keyboard. |
+| `obj` | Return an unevaluated object instead of a string. Default to an RPN program when no notation is specified. |
 | `v` | Check the selected syntax without executing the reply. On invalid syntax, edit the same text and try again. |
 
 Give at most one cursor position. OmaRPN edits one logical line, counting
 Unicode characters in rows of 22 for the two-number form. Positions past
 the text move to its end. The flags are unquoted inside lists. You can
-still use `v`, `rpn`, `alg`, `fun` and `alpha` as variable names outside lists.
+still use `obj`, `v`, `rpn`, `alg`, `fun` and `alpha` as variable names outside lists.
 
 Choose at most one notation per prompt. Both terminal clients display
 the requested notation next to the question. The surrounding
-[`/mode` setting](cli.md#entry-modes) stays unchanged. Without `v`,
+[`/mode` setting](cli.md#entry-modes) stays unchanged. Without `v` or `obj`,
 the notation is a hint and the user can enter free text.
 
 | At the RPN prompt | Type in response | Returned string |
@@ -58,7 +59,7 @@ Try `"Move?" { "5" -1 v } input`. Press **9** and **Enter** to replace
 the default and return `"9"`. The `v` flag checks syntax only. For example,
 `1 0 /` is valid input and returns a string without performing division.
 HP 48 export maps `alg`, `alpha` (or `α`) and `v` to `ALG`, `α` and `V`.
-The `rpn` and `fun` flags are OmaRPN extensions. HP 48 transfers reject
+The `rpn`, `fun` and `obj` flags are OmaRPN extensions. HP 48 transfers reject
 these flags. For portable RPN validation, use `{ v }`.
 
 For example, this program draws a board, asks for a move and echoes it.
@@ -75,9 +76,29 @@ The CLI prints pending display lines before prompting, even without
 literal text. A reply like `2 3 +` stays a string unless you explicitly
 execute it with `str->`. Only execute trusted replies.
 
-### Using a reply in a program
+### Returning an object
 
-The returned string carries no notation flag. A program chooses what to do
+Add `obj` anywhere in the options list to construct an object without
+running it. Use `eval` when you want to execute a **trusted** reply.
+For example, run `"Formula?" { fun v obj } input eval` and enter
+`Sqrt[25]` to get 5.
+
+| Options | Reply | Object returned by `input` | After `eval` |
+| --- | --- | --- | --- |
+| `{ rpn v obj }` | `3 4 +` | `<< 3 4 + >>` | `7` |
+| `{ alg v obj }` | `sqrt(25)` | `'sqrt(25)'` | `5` |
+| `{ fun v obj }` | `Sqrt[25]` | `fun'Sqrt[25]'` | `5` |
+
+Object replies must match their notation. In particular, `alg obj`
+requires one expression. You can include the delimiters shown above.
+With `v`, a conversion failure reopens the reply for editing. Without
+`v`, it reports an error and rolls back the operation. An RPN program
+can contain commands with side effects. Validation does not authorize
+execution or restrict those commands.
+
+### Using a string reply in a program
+
+Without `obj` the returned string carries no notation flag. A program chooses what to do
 with it. These examples assume trusted input.
 
 | Program body | Reply | Result |

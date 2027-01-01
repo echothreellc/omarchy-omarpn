@@ -41,6 +41,7 @@ public:
         QString notation; // Empty for an ordinary HP string prompt.
         bool alpha = false;
         bool verify = false;
+        bool object = false;
         bool retry = false;
     };
     using ProgramPrompt = std::function<bool(const QString &, QString *, const InputOptions &)>;
@@ -166,7 +167,7 @@ private:
     static constexpr int listLimit = 10000;
     class Value {
         // Session tags have their own numbering, including retired encodings.
-        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Vector, Matrix, Complex, InputFlag };
+        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Vector, Matrix, Complex, InputFlag, Functional };
         Kind kind = Kind::Missing;
         Value(Kind kind, const QString &text) : kind(kind), text(text) {}
 
@@ -175,6 +176,8 @@ private:
         static Value real(const QString &text) { return Value(Kind::Real, text); }
         static Value word(const QString &text) { return Value(Kind::Word, text); }
         static Value string(const QString &text) { return Value(Kind::String, text); }
+        static Value functional(const QString &text) { return Value(Kind::Functional, text); }
+        bool isFunctional() const { return kind == Kind::Functional; }
         static Value algebraic(const QString &text) { return Value(Kind::Algebraic, text); }
         static Value program(const QString &text) { return Value(Kind::Program, text); }
         static Value inputFlag(const QString &text) { return Value(Kind::InputFlag, text); }
@@ -254,6 +257,7 @@ private:
                 return out;
             }
             if (v.isComplex()) return out << v.text << quint8(13) << v.imaginary;
+            if (v.isFunctional()) return out << v.text << quint8(18);
             if (v.isInputFlag()) return out << v.text << quint8(12);
             if (v.isString()) return out << v.text << quint8(10);
             if (v.isAlgebraic()) return out << v.text << quint8(9);
@@ -311,7 +315,8 @@ private:
             if (type == 13) {
                 v = complex(text, {});
                 in >> v.imaginary;
-            } else if (type == 12) v = inputFlag(text);
+            } else if (type == 18) v = functional(text);
+            else if (type == 12) v = inputFlag(text);
             else if (type == 10) v = string(text);
             else if (type == 9 || type == 7) {
                 if (type == 7) {
@@ -433,6 +438,8 @@ private:
     QString runProgram(const QString &source, int depth, int &remaining, const QString &name = {});
     QString waitCommand(bool poll, int &remaining);
     bool validInput(const QString &reply, const QString &notation) const;
+    bool inputObject(const QString &reply, const QString &notation, Value &result) const;
+    static bool validFunctional(const QString &source);
     static bool validInputExpression(const QString &reply, Syntax syntax);
     static bool inputOptions(const Value &list, QString &answer, InputOptions &options);
     QString promptCommand(bool input, int &remaining);

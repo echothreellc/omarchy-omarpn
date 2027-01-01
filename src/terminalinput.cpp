@@ -312,6 +312,8 @@ QList<Span> classify(const Backend &engine, const QString &line, Mode mode) {
                 wordBase = enclosingBases.takeLast();
             else if (const int base = Backend::commandBase(token)) wordBase = base;
             result.append({start, token.size(), Role::Command});
+        } else if (token.startsWith("fun'")) {
+            result.append({start, token.size(), engine.validLiteral(token) ? Role::Name : Role::Invalid});
         } else if (token.startsWith('"') || token.startsWith("'")) {
             // An unfinished quote can contain spaces and command names.
             if (token.size() == 1 || !token.endsWith(token.front())) {

@@ -1,5 +1,6 @@
 #include "backend.h"
 #include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <algorithm>
 #include <QRegularExpression>
 
@@ -109,6 +110,11 @@ class Backend::Algebra {
     }
 
 public:
+    bool radians() const { return functional; }
+    bool parseObject(const QString &source, bool locate = false) {
+        if (source.startsWith("fun'")) return parse(source.mid(3), locate, Syntax::Functional);
+        return parse(source, locate);
+    }
     QString function;
     QStringList parameters;
     QList<Term> terms;
@@ -189,7 +195,6 @@ QString Backend::expression(const QString &source, SourceRange *at, Syntax synta
     Backend scratch;
     scratch.state = state;
     scratch.state.stack.clear();
-    if (syntax == Syntax::Functional) scratch.state.angle = Angle::Radians;
     int remaining = instructionLimit;
     const auto error = scratch.evaluateAlgebraic({}, 0, remaining, 0, {}, {}, &parsed, &site);
     if (!error.isEmpty()) return errorAt(error);
@@ -224,6 +229,11 @@ QList<Backend::SourceRange> Backend::debugSites(const QString &canonical) const 
     return sites;
 }
 
+bool Backend::validFunctional(const QString &source) {
+    Algebra parsed;
+    return source.startsWith("fun'") && parsed.parseObject(source);
+}
+
 bool Backend::validInputExpression(const QString &reply, Syntax syntax) {
     Algebra parsed;
     return parsed.parse("'" + reply + "'", false, syntax) && parsed.function.isEmpty();
@@ -244,12 +254,15 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
         return tr("Program limit exceeded");
     }
     Algebra parsed;
-    if (!compiled && !parsed.parse(source, bool(observer))) return tr("Invalid expression");
+    const bool fun = source.startsWith("fun'");
+    if (!compiled && !parsed.parseObject(source, bool(observer))) return tr("Invalid expression");
     const auto &algebra = compiled ? *compiled : parsed;
+    QScopedValueRollback angle(state.angle, algebra.radians() ? Angle::Radians : state.angle);
     Scopes bindings;
     if (observer) {
         QList<SourceRange> sites;
         algebra.appendSites(sites);
+        if (fun) for (auto &site : sites) { site.start += 3; site.end += 3; }
         enterFrame(name, source, std::move(sites), bindings);
     }
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });

@@ -389,6 +389,12 @@ Y 2  27
 X 1  7
 ```
 
+A functional object uses a `fun` prefix directly before the opening quote.
+For example, `fun'Sin[Pi / 2]' eval` returns 1 even in a degree session.
+The object retains its syntax through storage, recall and session restore.
+See [returning an object](interactive.md#returning-an-object) for creation
+from a program prompt. This literal is an OmaRPN extension.
+
 Use `eval` to calculate a quoted expression. The quotes keep the expression
 on the stack until you evaluate it. You can include spaces inside the quotes
 and nest calls to functions created with `define`.

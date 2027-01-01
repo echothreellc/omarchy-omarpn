@@ -313,7 +313,7 @@ QByteArray Backend::encodeState(const State &state) {
     return data;
 }
 
-const QStringList Backend::inputFlags{"alg", "rpn", "fun", "α", "alpha", "v"};
+const QStringList Backend::inputFlags{"alg", "rpn", "fun", "obj", "α", "alpha", "v"};
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
     if (value.isArray()) {
@@ -337,6 +337,7 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
         value.imaginary = Decimal::parse(value.imaginary).value;
         return !value.text.isEmpty() && !value.imaginary.isEmpty();
     }
+    if (value.isFunctional()) return validFunctional(value.text);
     if (value.isInputFlag()) return inputFlags.contains(value.text);
     if (value.isString()) return validString(value.text);
     if (value.isAlgebraic()) return validAlgebraic(value.text);
@@ -883,7 +884,7 @@ QVariantMap Backend::inspectValue(const Value &value) const {
         fields.insert("list", items.isEmpty() ? QString("{ }") : items.join('\n'));
     } else {
         const auto key = value.isString() ? "string" : value.isProgram() ? "program"
-                       : value.isAlgebraic() ? "expression" : "value";
+                       : value.isAlgebraic() || value.isFunctional() ? "expression" : "value";
         fields.insert(key, value.text);
     }
     return fields;
@@ -948,6 +949,7 @@ bool Backend::inputOptions(const Value &list, QString &answer, InputOptions &opt
             answer = stringContents(item.text);
         } else if (item.isInputFlag()) {
             if (item.text == "v") options.verify = true;
+            else if (item.text == "obj") options.object = true;
             else if (item.text == "α" || item.text == "alpha") options.alpha = true;
             else {
                 if (!options.notation.isEmpty() && options.notation != item.text) return false;
@@ -996,6 +998,24 @@ bool Backend::validInput(const QString &reply, const QString &notation) const {
     return true;
 }
 
+// Object construction must never execute the reply or touch the caller's stack.
+bool Backend::inputObject(const QString &reply, const QString &notation, Value &result) const {
+    auto source = reply.trimmed();
+    if (notation == "alg" || notation == "fun") {
+        const bool fun = notation == "fun";
+        const QString prefix = fun ? "fun'" : "'";
+        if (!source.startsWith(prefix)) source = prefix + source + "'";
+        if (fun ? !validFunctional(source) : (!validAlgebraic(source) || source.contains('='))) return false;
+        result = fun ? Value::functional(source) : Value::algebraic(source);
+    } else {
+        if (!validInput(source, "rpn")) return false;
+        source = programSource(tokenize(source));
+        if (!validProgram(source)) source = "<< " + source + " >>";
+        result = Value::program(source);
+    }
+    return true;
+}
+
 QString Backend::promptCommand(bool input, int &remaining) {
     auto &s = state.stack;
     if (s.isEmpty()) return input ? tr("Need X and Y values") : tr("Need X value");
@@ -1013,22 +1033,28 @@ QString Backend::promptCommand(bool input, int &remaining) {
     } else if (s.last().isString()) answer = stringContents(s.last().text);
     else return tr("Invalid string");
     if (!promptHandler) return tr("Program prompts require an interactive terminal");
-    QString literal;
+    Value result;
     for (;;) {
         if (!promptHandler(text, input ? &answer : nullptr, options)) {
             remaining = -1; // An explicit cancellation must also escape IFERR loops.
             return tr("Program cancelled");
         }
         if (!input) break;
-        literal = '"' + escapeString(answer) + '"';
+        const auto literal = '"' + escapeString(answer) + '"';
         if (!validString(literal)) return tr("Invalid string");
-        if (!options.verify || validInput(answer, options.notation)) break;
+        if (options.object) {
+            if (inputObject(answer, options.notation, result)) break;
+            if (!options.verify) return tr("Invalid syntax");
+        } else if (!options.verify || validInput(answer, options.notation)) {
+            result = Value::string(literal);
+            break;
+        }
         options.retry = true;
         options.cursor = -1;
     }
     s.removeLast();
     if (input) {
-        s.last() = Value::string(literal);
+        s.last() = result;
         resetProgramDisplay();
     }
     return {};
@@ -1203,6 +1229,11 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
         value = Value::string(text);
         return {};
     }
+    if (text.startsWith("fun'")) {
+        if (!validFunctional(text)) return tr("Invalid expression");
+        value = Value::functional(text);
+        return {};
+    }
     if (text.startsWith("'")) {
         if (!validAlgebraic(text)) return tr("Invalid expression");
         value = Value::algebraic(text);
@@ -1277,7 +1308,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     }
     if (key == "size") {
         const auto x = s.takeLast();
-        if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
+        if (!x.unit.isEmpty() || x.isAlgebraic() || x.isFunctional()) return tr("Invalid list");
         if (x.isArray()) {
             auto shape = Value::list();
             if (x.isMatrix()) shape.items.append(Value::real(QString::number(x.rowCount())));
@@ -2111,7 +2142,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList() || s.last().isArray())) return {};
-    if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic()))) {
+    if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic() || s.last().isFunctional()))) {
         QString called = payload;
         Value object = key == "call" ? state.variables.value(payload) : s.takeLast();
         // Evaluating a quoted name resolves the same object as a bare name.
@@ -2135,7 +2166,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         }
         if (object.isMissing()) return tr("Unknown variable");
         if (object.isProgram()) return runProgram(object.text, depth, remaining, called);
-        if (object.isAlgebraic())
+        if (object.isAlgebraic() || object.isFunctional())
             return evaluateAlgebraic(object.text, depth, remaining, -1, scopes ? *scopes : Scopes{}, called);
         if (s.size() >= 100) return full;
         s.append(object);

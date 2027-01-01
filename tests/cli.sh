@@ -561,7 +561,7 @@ printf '%s\n' '« → v « "Move?" { alg α v "12" { -1 2 } } input v » »' > "
 [[ $(cat "$transfer") == *'\141 v '*'{ ALG \140 V "12" { -1 2 } } INPUT v '* ]]
 [[ $("$cli" --import-hp48 "$transfer") == "$(cat "$native")" ]]
 [[ $("$cli" '2 fun sto 3 rpn sto fun rpn +') == 5 ]]
-for flag in fun rpn; do
+for flag in fun rpn obj; do
     printf '"Formula?" { %s v } input\n' "$flag" > "$native"
     if "$cli" --export-hp48 "$native" >/dev/null 2>&1; then exit 1; fi
 done
@@ -1105,6 +1105,11 @@ EOF
     )
     [[ $session == *$'Move?\r\n> 5\r\nX 1  "5"'*$'X wins\r\nPress Enter to continue\r\n> '* ]]
     [[ $session == *'X 1  "Ada"'*'X 1  "!1"'*'4  "Literal?" "" input'* ]]
+    session=$(printf '"Formula?" { fun v ob\t} input\nsqrt[9]\n\001\013Sqrt[25]\neval\n"Formula?" { v obj alg } input eval\nsqrt(81)\n"Sum?" { rpn obj v } input eval\n3 4 +\n/history\n/quit\n' |
+        OMARPN_CLI="$cli" TERM=xterm timeout 7 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
+    [[ $session == *'Invalid syntax'*"X 1  fun'Sqrt[25]'"*'X 1  5'*'X 1  9'*'X 1  7'*'1  "Formula?" { fun v obj } input'* ]]
+    [[ $("$cli" "fun'Sin[Pi / 2]' formula sto formula rcl eval 90 sin +") == 2 ]]
+    [[ $("$cli" '7 obj sto obj') == 7 ]]
     session=$(printf '"Formula?" { fun v } input\nsqrt[4]\n\001\013Sqrt[-1]\n"Sum?" { v alg } input\n2+3\n"Stack?" { rpn v } input\n1 0 /\n/history\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 7 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *'[FUN] Formula?'*'Invalid syntax'*'X 1  "Sqrt[-1]"'*'[ALG] Sum?'*'X 1  "2+3"'*'[RPN] Stack?'*'X 1  "1 0 /"'* ]]

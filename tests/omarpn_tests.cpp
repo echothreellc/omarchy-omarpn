@@ -2998,6 +2998,81 @@ private slots:
         QCOMPARE(b.saveWithHistory(), saved);
     }
 
+    // HP 48G Advanced User's Reference 3-154–156 specifies string replies.
+    // The list-local obj flag explicitly requests an OmaRPN executable object.
+    void inputObjects() {
+        Backend b;
+        QStringList replies;
+        int prompts = 0;
+        bool retried = false;
+        b.setProgramPrompt([&](const QString &, QString *answer, const Backend::InputOptions &options) {
+            ++prompts;
+            retried = options.retry;
+            if (replies.isEmpty()) return false;
+            *answer = replies.takeFirst();
+            return true;
+        });
+        auto ask = [&](const QString &flags, const QStringList &answers) {
+            replies = answers;
+            b.press("paste", "\"Formula?\"");
+            b.press("paste", flags);
+            b.press("input");
+        };
+        ask("{ v obj fun }", {"sqrt[9]", "Sin[Pi / 2]"});
+        QCOMPARE(b.error(), QString());
+        QVERIFY(retried && prompts == 2);
+        QCOMPARE(b.rows(), QStringList{"fun'Sin[Pi / 2]'"});
+        QCOMPARE(b.inspectLevel(1).value("expression").toString(), b.rows().last());
+        b.press("undo");
+        b.press("redo");
+        QCOMPARE(prompts, 2);
+        b.press("sto", "formula");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        restored.press("rcl", "formula");
+        QCOMPARE(restored.rows().last(), "fun'Sin[Pi / 2]'");
+        restored.press("eval");
+        QCOMPARE(restored.rows().last(), "1");
+        QVERIFY(restored.degrees());
+        restored.debugCall("formula", [](const Backend &, Backend::DebugEvent, const auto &, const QString &, bool) {
+            return true;
+        });
+        QCOMPARE(restored.error(), QString());
+        QCOMPARE(restored.rows(), QStringList({"1", "1"}));
+        ask("{ alg v obj }", {"3 4 +", "sqrt(25)"});
+        QVERIFY(retried);
+        QCOMPARE(b.rows().last(), "'sqrt(25)'");
+        b.press("eval");
+        QCOMPARE(b.rows().last(), "5");
+        ask("{ rpn v obj }", {"1)", "3 4 +"});
+        QVERIFY(retried);
+        QCOMPARE(b.rows().last(), "<< 3 4 + >>");
+        b.press("eval");
+        QCOMPARE(b.rows().last(), "7");
+        ask("{ obj }", {"« 2 * »"});
+        b.press("eval");
+        QCOMPARE(b.rows().last(), "14");
+        ask("{ fun obj }", {"fun'Sqrt[-1]'"});
+        const auto saved = b.saveWithHistory();
+        b.press("eval");
+        QVERIFY(!b.error().isEmpty() && b.degrees());
+        QCOMPARE(b.saveWithHistory(), saved);
+        b.press("paste", "\"Formula?\"");
+        b.press("paste", "{ fun obj }");
+        const auto invalid = b.saveWithHistory();
+        replies = {"Sqrt["};
+        b.press("input");
+        QCOMPARE(b.error(), "Invalid syntax");
+        QCOMPARE(b.saveWithHistory(), invalid);
+        QVERIFY(!b.validLiteral("fun'sqrt[2]'"));
+        QVERIFY(!b.validLiteral("<< fun'Sqrt[]' >>"));
+        QVERIFY(b.validLiteral("fun'Sqrt[3^2 + 4^2]'"));
+        b.press("clear");
+        b.press("paste", "fun'Power[2,3]'");
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"8"});
+    }
+
     void promptErrors() {
         Backend b;
         auto fail = [&](QString key, QString error, QString payload = {}) {

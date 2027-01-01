@@ -117,7 +117,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"wait", {"seconds wait     0 wait → rc.p     -1 wait → rc.p", "42 0.1 wait → 42",
                   QObject::tr("Pause for seconds. With 0 or -1, wait for a key and return its HP code including the plane. The CLI has no menu.")}},
         {"input", {"\"prompt\" \"initial\" input → \"reply\"     \"prompt\" { options } input → \"reply\"", "\"Move?\" { \"5\" -1 v } input",
-                   QObject::tr("List options in any order. Use text, a cursor or { row column }, α (alpha), v and one of rpn, alg or fun. Negative positions overwrite. v checks syntax without evaluation. alg also accepts RPL. rpn and fun are OmaRPN extensions. Esc or Ctrl+G cancels.")}},
+                   QObject::tr("List options in any order. Use text, a cursor or { row column }, α (alpha), v and one of rpn, alg or fun. Negative positions overwrite. v checks syntax without evaluation. alg also accepts RPL. rpn and fun are OmaRPN extensions. Esc or Ctrl+G cancels.") + "\n" +
+                   QObject::tr("Add obj to return a program (rpn), formula (alg) or functional object (fun) for eval. Without obj the reply is a string. Only evaluate trusted input.")}},
         {"msgbox", {"\"message\" msgbox", "\"X wins\" msgbox",
                     QObject::tr("Show up to 75 characters in the terminal and wait for Enter.")}},
         {"disp", {"y x disp", "\"Hello\" 1 disp → Hello",
@@ -169,7 +170,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"toqpi", {"x toqpi → (p/q)π", "pi 2 / toqpi → π/2"}},
         {"define", {"'name(x)=expression' define", "'cube(x)=x^3' define 3 cube → 27",
                     QObject::tr("Store a quoted equation as a function. Push its arguments from left to right.")}},
-        {"eval", {"'expression' eval     p/q eval → x     name rcl eval", "'2+3*4' eval → 14     1/8 eval → 0.125     << 3 ^ >> cube sto 3 cube rcl eval → 27",
+        {"eval", {"'expression' eval     fun'Sqrt[25]' eval → 5     p/q eval → x     name rcl eval", "'2+3*4' eval → 14     1/8 eval → 0.125     << 3 ^ >> cube sto 3 cube rcl eval → 27",
                   QObject::tr("Evaluate an expression, run a program or convert a fraction to decimal.")}},
         {"pi", {"pi → π", "pi → 3.141592654"}},
         {"euler", {"euler → e", "euler ln → 1"}},
