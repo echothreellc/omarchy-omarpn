@@ -45,7 +45,7 @@ struct Evaluation {
 };
 
 // Batch evaluation never touches interactive history or session files.
-Evaluation evaluate(Backend &engine, const QString &line, bool record = false);
+Evaluation evaluate(Backend &engine, const QString &line, bool record = false, Mode sourceMode = Mode::Rpn);
 struct TestRun {
     QString error;
     QStringList stack, display;

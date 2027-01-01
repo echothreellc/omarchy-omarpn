@@ -1,6 +1,7 @@
 #include "backend.h"
 #include <QDateTime>
 #include <QCryptographicHash>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <QIODevice>
@@ -372,9 +373,9 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
     return value.isReal() || integer;
 }
 
-void Backend::recordResult(const QString &expression) {
+void Backend::recordResult(const QString &expression, std::optional<EntryMode> mode) {
     if (!message.isEmpty() || state.stack.isEmpty() || expression.isEmpty()) return;
-    savedResults.append({nextResult++, expression, state.stack.last()});
+    savedResults.append({nextResult++, expression, state.stack.last(), mode});
     if (savedResults.size() > resultLimit) {
         savedResults.removeFirst();
     }
@@ -404,7 +405,7 @@ void Backend::clearResults() {
 QList<Backend::ResultRow> Backend::results(bool full) const {
     QList<ResultRow> rows;
     for (const auto &entry : savedResults)
-        rows.append({entry.number, entry.expression, numbers({entry.value}, {}, full).first()});
+        rows.append({entry.number, entry.expression, numbers({entry.value}, {}, full).first(), entry.mode});
     return rows;
 }
 
@@ -526,13 +527,17 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
 static constexpr quint32 historyHeader = 0x52504e38;
 static constexpr quint32 resultsHeader = 0x52504e39;
 static constexpr quint32 numberedHeader = 0x52504e3a;
+static constexpr quint32 notationHeader = 0x52504e3b;
 
 QByteArray Backend::saveWithHistory() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    const bool numbered = hasResults() && nextResult - savedResults.first().number != quint64(savedResults.size());
-    out << (numbered ? numberedHeader : hasResults() ? resultsHeader : historyHeader) << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
+    const bool tagged = std::any_of(savedResults.cbegin(), savedResults.cend(),
+                                    [](const SavedResult &row) { return row.mode.has_value(); });
+    const bool numbered = tagged || (hasResults() && nextResult - savedResults.first().number != quint64(savedResults.size()));
+    const auto header = tagged ? notationHeader : numbered ? numberedHeader : hasResults() ? resultsHeader : historyHeader;
+    out << header << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
     for (const auto *steps : {&undo, &redo})
         for (const auto &step : *steps)
             out << step.group << step.typing << encodeState(step.snapshot);
@@ -541,6 +546,7 @@ QByteArray Backend::saveWithHistory() const {
         for (const auto &entry : savedResults) {
             if (numbered) out << entry.number;
             out << entry.expression << entry.value;
+            if (tagged) out << quint8(entry.mode ? quint8(*entry.mode) : 0);
         }
     }
     return wrapRecord('H', data);
@@ -565,7 +571,8 @@ bool Backend::restore(const QByteArray &recordData) {
     in >> header;
     QList<SavedResult> loadedResults;
     quint64 first = 1;
-    const bool numbered = header == numberedHeader;
+    const bool tagged = header == notationHeader;
+    const bool numbered = tagged || header == numberedHeader;
     if (numbered) header = resultsHeader;
     const bool history = header == historyHeader || header == resultsHeader;
     if (wrapped && recordData[7] != (history ? 'H' : 'S')) return false;
@@ -586,11 +593,17 @@ bool Backend::restore(const QByteArray &recordData) {
             in >> first >> count;
             if (!first || !count || (!numbered && first + count < first)) return false;
             for (int i = 0; i < count; ++i) {
-                SavedResult entry;
+                SavedResult entry{};
                 if (numbered) in >> entry.number;
                 else entry.number = first + i;
                 if (numbered && (entry.number >= first || entry.number <= (i ? loadedResults.last().number : 0))) return false;
                 in >> entry.expression >> entry.value;
+                if (tagged) {
+                    quint8 code = 0;
+                    in >> code;
+                    if (code > quint8(EntryMode::Functional)) return false;
+                    if (code) entry.mode = EntryMode(code);
+                }
                 if (entry.expression.isEmpty() || !validateValue(entry.value, header, current.base)) return false;
                 loadedResults.append(std::move(entry));
             }

@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include "notation.h"
 #include <optional>
 #include <functional>
 #include <QRegularExpression>
@@ -120,8 +121,9 @@ public:
     struct ResultRow {
         quint64 number;
         QString expression, value;
+        std::optional<EntryMode> mode;
     };
-    void recordResult(const QString &expression);
+    void recordResult(const QString &expression, std::optional<EntryMode> mode = {});
     bool hasResults() const { return !savedResults.isEmpty(); }
     void clearResults();
     bool deleteResult(quint64 number);
@@ -384,6 +386,7 @@ private:
         quint64 number;
         QString expression;
         Value value;
+        std::optional<EntryMode> mode;
     };
     QList<SavedResult> savedResults;
     quint64 nextResult = 1;

@@ -1,4 +1,5 @@
 #include "tuipanel.h"
+#include <algorithm>
 #include "decimal.h"
 #include "matrixmenu.h"
 #include "tuiworkspace.h"
@@ -564,11 +565,13 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
          (key == Key::Text && event.character == ' '))) {
         const auto number = p.current().key.toULongLong();
         const auto rows = engine.results(true);
-        if (rows.isEmpty() || number < rows.first().number || number > rows.last().number) return;
-        const auto expression = rows.at(number - rows.first().number).expression;
+        const auto row = std::find_if(rows.cbegin(), rows.cend(),
+                                      [number](const auto &item) { return item.number == number; });
+        if (row == rows.cend()) return;
+        const auto &expression = row->expression;
         if (key == Key::Right) {
             draft.replace(0, draft.text.size(), expression.toStdWString());
-            draft.recalled.reset();
+            draft.recalled = row->mode;
             historyIndex = -1;
             view.review = true;
             p = {};

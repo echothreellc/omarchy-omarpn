@@ -368,9 +368,16 @@ example, recall `Sqrt[25]` from RPN, press Enter to get 5, then enter
 Recall uses the current calculator settings and stack. See [History and autosave](cli.md#history-and-autosave).
 
 **Alt+R** browses stored results. Tab switches between the two lists.
-In Results, Enter recalls the original value and Space inspects it.
-Ctrl+Y copies the value and Alt+Y copies its expression. Press → to
-load the expression into the editor for review before running it again.
+In Results, **Enter** pushes the saved value. **→** loads the expression
+for editing in its original mode. Submit or cancel to return to your
+previous mode. Older results without a recorded mode use the current one.
+
+For example, if you calculated `sqrt(side)` in ALG when `side` was 25
+and later changed it to 81, Enter still recalls 5. Press → followed by
+Enter to recalculate and get 9.
+
+Space inspects the saved value. Ctrl+Y copies the value and Alt+Y copies
+its expression.
 
 Open `stack`, `regs`, `vars`, `status`, `/results` or `/history` and
 scroll with arrows or Page Up and Page Down. Esc returns to the prompt.

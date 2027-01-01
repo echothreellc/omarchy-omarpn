@@ -4618,6 +4618,33 @@ private slots:
         QVERIFY(restored.results().isEmpty());
     }
 
+    void resultNotationRoundTrip() {
+        Backend b;
+        b.press("paste", "5");
+        b.recordResult("legacy");
+        Backend loaded;
+        QVERIFY(loaded.restore(b.saveWithHistory()));
+        QVERIFY(!loaded.results().first().mode);
+        loaded.recordResult("25 sqrt", EntryMode::Rpn);
+        loaded.recordResult("remove", EntryMode::Algebraic);
+        loaded.recordResult("sqrt(25)", EntryMode::Algebraic);
+        loaded.recordResult("Sqrt[25]", EntryMode::Functional);
+        QVERIFY(loaded.deleteResult(3));
+        const auto saved = loaded.saveWithHistory();
+        QVERIFY(b.restore(saved));
+        const auto rows = b.results(true);
+        QCOMPARE(rows.size(), 4);
+        QVERIFY(!rows[0].mode);
+        QVERIFY(rows[1].mode == EntryMode::Rpn);
+        QCOMPARE(rows[2].number, 4u);
+        QVERIFY(rows[2].mode == EntryMode::Algebraic);
+        QVERIFY(rows[3].mode == EntryMode::Functional);
+        auto invalid = legacyPayload(saved);
+        invalid.back() = char(4);
+        QVERIFY(!b.restore(invalid));
+        QCOMPARE(b.saveWithHistory(), saved);
+    }
+
     void deleteSavedResult() {
         Backend b;
         b.press("paste", "1/3_m");

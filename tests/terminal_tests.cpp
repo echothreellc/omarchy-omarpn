@@ -1007,6 +1007,13 @@ int main(int argc, char **argv) try {
         CHECK(b.rows().last().startsWith("-0.988"));
         CHECK(!session.submit("Sqrt[", Terminal::Mode::Functional).evaluation.ok());
         CHECK(session.modeLabel() == "RPN" && history.modes.last() == "FUN");
+        CHECK(b.results().last().mode == Terminal::Mode::Algebraic);
+        CHECK(session.submit("Sqrt[25]", Terminal::Mode::Functional).evaluation.ok());
+        CHECK(b.results().last().mode == Terminal::Mode::Functional);
+        CHECK(session.submit("/", Terminal::Mode::Functional).evaluation.ok());
+        CHECK(b.results().last().mode == Terminal::Mode::Functional);
+        CHECK(session.submit("'2+3").evaluation.ok());
+        CHECK(b.results().last().mode == Terminal::Mode::Rpn);
         CHECK(session.submit("2 3 +").evaluation.ok() && b.rows().last() == "5");
     }
     CHECK(!Terminal::incomplete("'2+3"));

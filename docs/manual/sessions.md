@@ -303,6 +303,12 @@ its stored precision, fraction, units and word type. Recalling a random
 number gives you the original draw. Running a command again with `!2`
 uses command history and evaluates it again.
 
+New terminal results store the expression’s entry mode independently of
+command history. The [TUI Results browser](tui.md#history-and-results)
+uses this mode when you press **→** to edit the expression. Older sessions
+still load. Once you save results with entry modes, older versions of
+OmaRPN cannot open that session.
+
 By default the CLI keeps the last 100 results in its session file. Result numbers are
 independent of `/history` and stay the same across restarts. Each successful
 calculation line saves its final x. Entering a value also counts. Failed lines,

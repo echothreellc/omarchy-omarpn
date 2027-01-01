@@ -118,7 +118,7 @@ CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 
-Evaluation evaluate(Backend &target, const QString &line, bool record) {
+Evaluation evaluate(Backend &target, const QString &line, bool record, Mode sourceMode) {
     Evaluation result;
     const auto tokens = Backend::tokenize(line);
     for (int i = 0; i < tokens.size(); ++i) {
@@ -145,7 +145,7 @@ Evaluation evaluate(Backend &target, const QString &line, bool record) {
             "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig stosig colsig xcol ycol bestfit"
         ).split(' ');
         if (!expression.isEmpty() && !controls.contains(expression.last()) && !Backend::fitModels.contains(expression.last()))
-            target.recordResult(expression.join(' '));
+            target.recordResult(expression.join(' '), sourceMode);
     }
     return result;
 }
@@ -315,7 +315,7 @@ Workspace::StoryStatus Workspace::acceptStory(quint64 id) {
     case Restricted::Acceptance::Full: return StoryStatus::Full;
     case Restricted::Acceptance::Accepted: break;
     }
-    engine.recordResult(reviewed->expression);
+    engine.recordResult(reviewed->expression, Mode::Rpn);
     sessions.remember(reviewed->expression.toUtf8(), "RPN");
     return sessions.persist() ? StoryStatus::Accepted : StoryStatus::SaveFailed;
 }
@@ -494,7 +494,7 @@ Reply Workspace::submit(QString line, std::optional<Mode> recalled) {
                 auto &result = reply.evaluation;
                 const auto syntax = inputMode == Mode::Functional ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
                 result.error = engine.expression(line.mid(int(tick)), &at, syntax);
-                if (result.ok()) engine.recordResult(line);
+                if (result.ok()) engine.recordResult(line, inputMode);
                 else {
                     result.token = line.mid(at.start + int(tick), at.end - at.start);
                     if (inputMode == Mode::Functional && !result.token.isEmpty()) {
@@ -503,7 +503,7 @@ Reply Workspace::submit(QString line, std::optional<Mode> recalled) {
                                 result.error += " → " + name + "[]";
                     }
                 }
-            } else reply.evaluation = evaluate(engine, line, true);
+            } else reply.evaluation = evaluate(engine, line, true, inputMode);
             reply.action = Action::Display;
         }
         sessions.persist();

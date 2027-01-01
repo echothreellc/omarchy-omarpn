@@ -89,7 +89,9 @@ constant. Switching modes never renames stored variables or programs.
   on submission or cancellation. Use the current mode for older entries with unknown notation.
   Confirm expansions from disk, another mode or an unknown mode.
   Recalling `Sqrt[25]` switches the prompt to FUN for review. Execution
-  uses current calculator state. Results recall the stored value directly.
+  uses current calculator state. In Results, Enter recalls the stored
+  value directly. Right Arrow opens the expression in its original mode
+  for one draft, independently of command history.
 - Keep startup scripts, imports, stored programs, unflagged batch input
   and keypad actions on their existing grammars. Explicit batch options
   apply to one invocation. The desktop keypad stays unchanged.

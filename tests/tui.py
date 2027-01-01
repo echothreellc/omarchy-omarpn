@@ -1702,6 +1702,35 @@ else:
             t.expect(example.encode())
         t.send(b"\r\x04")
 
+    # Results retain their own notation even when command history is unavailable.
+    with launch("--session", "resultmodes", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"9 sqrt\r25 side sto\r/mode alg\rsqrt(side)\r/mode fun\rSqrt[49]\r")
+        t.send(b"/mode rpn\r81 side sto\rclear\r\x04")
+    (state / "sessions/resultmodes/history.modes").unlink()
+    with launch("--session", "resultmodes", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        # Enter recalls 5, even though the variable now contains 81.
+        t.send(b"\033rsqrt(side)\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"5")
+        t.send(b"\033rsqrt(side)\033OC\x0c")
+        t.expect(b"ALG DEG")
+        t.expect(b"sqrt(side)")
+        t.send(b"\r\x0c")
+        t.expect("sqrt(side)  →  9".encode())
+        t.send(b"\033rSqrt[49]\033OC\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\r\x0c")
+        t.expect("Sqrt[49]  →  7".encode())
+        t.send(b"2 *\r\x0c")
+        t.expect("2 *  →  14".encode())
+        t.send(b"/mode fun\r\033r1\033OC\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x07\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\x04")
+
     with launch("--session", "modehistory", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"/mode alg\rsqrt(81)\r/mode fun\rSqrt[25]\r/mode rpn\r\x04")
