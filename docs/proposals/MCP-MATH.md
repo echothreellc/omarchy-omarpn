@@ -487,7 +487,7 @@ agent comparison is opt-in and outside CI.
 ## Phase 4.9 delivery
 
 - [x] 4.9A Define array types, precision, compatibility and refusal behavior.
-- [ ] 4.9B Prototype dedicated tools and explicit operand wrappers offline.
+- [x] 4.9B Prototype dedicated tools and explicit operand wrappers offline.
 - [ ] 4.9C Implement vector addition, subtraction, ABS, DOT, CROSS and CONJ.
 - [ ] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
 - [ ] 4.9E Qualify determinant, inverse, square division and least squares.
@@ -514,3 +514,10 @@ digits per coordinate. Complex arrays use `complex_vector` or
 DOT and DET return a tagged complex scalar, ABS a real scalar. Preserve
 the real tools' grammar, operations and result shapes. Keep spectra,
 factorizations, arbitrary programs and calculator state outside this phase.
+
+### 4.9B offline prototypes
+
+[The comparison adapter](../../tests/mcp_complex.py) routes wrapped
+operands into the dedicated evaluator. It models the extended catalog
+without installing a second public API. A real-only call retains its
+original route. Mixing wrapped and unwrapped operands is invalid.
