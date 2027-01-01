@@ -190,7 +190,50 @@ def cancellation(binary):
     assert json.loads(process.stderr.splitlines()[-1])["cancelled"] == 1
 
 
-def verify(binary):
+def compare(client, serial, call, baseline=None):
+    tools = invoke(client, serial, "tools/list")["tools"]
+    wrapped = wrapped_catalog(tools)
+    if baseline:
+        opts = SimpleNamespace(url=None, unix=None, spawn=baseline, transport="stdio", token_file=None)
+        with client_for(opts) as previous:
+            assert invoke(previous, serial, "tools/list")["tools"] == tools[:-2]
+            # Replay all existing discovery examples against both binaries.
+            operations = invoke(previous, serial, "tools/call", name="list_operations",
+                                arguments={})["structuredContent"]["operations"]
+            for entry in operations:
+                args = {"tokens": entry["example"]}
+                if entry["token"] in "sin cos tan asin acos atan".split():
+                    args["angleUnit"] = "deg"
+                params = {"name": entry["tool"], "arguments": args}
+                before = invoke(previous, serial, "tools/call", **params)["structuredContent"]
+                assert before["ok"]
+                assert invoke(client, serial, "tools/call", **params)["structuredContent"] == before
+            print(f"{len(operations)} unchanged examples")
+    fixtures = list(examples())
+    operations = invoke(client, serial, "tools/call", name="list_operations",
+                        arguments={})["structuredContent"]["operations"]
+    for item in operations:
+        if item["tool"].startswith("calculate_complex_"):
+            operands = item["example"][:-1]
+            fixtures.append((item["tool"].split("_")[-1], operands, item["token"]))
+    results = []
+    for label, catalog, wrap in (("dedicated", tools, False), ("wrapped", wrapped, True)):
+        requests, answers = [], []
+        for shape, args, op in fixtures:
+            name, tokens = encode(shape, args, op, wrap)
+            requests.append({"name": name, "arguments": {"tokens": tokens}})
+            answers.append(call(*route(name, tokens)))
+        results.append(answers)
+        print(label, "unchanged schemas", sum(a == b for a, b in zip(tools[:-2], catalog)))
+        for what, value in (("catalog", catalog), ("requests", requests)):
+            raw = json.dumps(value, separators=(",", ":"), ensure_ascii=False, sort_keys=True)
+            print(what, len(raw.encode()), "bytes")
+    assert results[0] == results[1]
+    assert sum(not answer["ok"] for answer in results[0]) == 1
+    print(f"{len(fixtures)} equivalent results including malformed input")
+
+
+def verify(binary, baseline=None):
     opts = SimpleNamespace(url=None, unix=None, spawn=binary, transport="stdio", token_file=None)
     with client_for(opts) as client:
         serial = count(1)
@@ -202,6 +245,7 @@ def verify(binary):
                 print(f"{name} {tokens[-1]} reply payload {wire} bytes")
             return reply["structuredContent"]
 
+        compare(client, serial, call, baseline)
         vectors(call)
         matrices(call)
         systems(call)
@@ -212,4 +256,4 @@ def verify(binary):
 if __name__ == "__main__":
     prototype()
     if len(sys.argv) > 1:
-        verify(sys.argv[1])
+        verify(*sys.argv[1:])

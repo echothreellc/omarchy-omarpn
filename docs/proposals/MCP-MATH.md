@@ -492,7 +492,7 @@ agent comparison is opt-in and outside CI.
 - [x] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
 - [x] 4.9E Qualify determinant, inverse, square division and least squares.
 - [x] 4.9F Measure workloads, cancellation, response size and recovery.
-- [ ] 4.9G Compare contracts against the existing catalog and select one.
+- [x] 4.9G Compare contracts against the existing catalog and select one.
 - [ ] 4.9H Integrate discovery, approval tests, transports and documentation.
 
 ### 4.9A contract
@@ -547,3 +547,27 @@ sampled compact result payload was 84,156 bytes including the text copy.
 These samples do not guarantee latency on other machines. The shared
 wire limits and queue-inclusive deadline still apply. The offline test
 also cancels a matrix call and verifies the following determinant.
+
+### 4.9G interface decision
+
+**Select two additional typed tools.** The offline adapter compared
+20 calls using the same evaluator, including one rejection. Dedicated
+tools preserved all eight pre-existing schemas, whereas wrappers changed
+two input and output schemas. All 59 examples from the pre-4.9 binary
+returned the same structured results through the dedicated catalog.
+
+| Candidate | Unchanged original schemas | Compact catalog bytes | 20 requests in bytes |
+| --- | ---: | ---: | ---: |
+| Dedicated tools | 8 | 14,320 | 2,517 |
+| Explicit wrappers | 6 | 14,000 | 2,729 |
+
+The small discovery saving does not justify changing generated real
+clients or making the result domain depend on an input wrapper. These
+are compact JSON measurements of schemas and call arguments. The
+wrapper is an offline adapter, with no independent server or live model.
+No inference about agent success or provider token cost follows from
+byte counts. Compare real host behavior in a future opt-in trial.
+
+Reproduce with `python3 -B tests/mcp_complex.py build/omarpn-mcp`.
+Append a path to a pre-4.9 binary to repeat the original schema and
+example comparisons. Measurements used the parent of the 4.9A commit.
