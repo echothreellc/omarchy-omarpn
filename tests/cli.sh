@@ -195,6 +195,11 @@ assert d["rows"]["1"] == {"type":"vector", "shape":[2], "values":["1","2"]}
 assert d["rows"]["2"]["items"]["0"]["values"] == ["3"]
 '
 [[ $("$cli" '[1 (3,4)] 1 get') == '(1,0)' ]]
+# HP 48G User's Guide 13-4–5. x48ng GX gives (-5,10), without conjugation.
+[[ $("$cli" '[(1,2)] [(3,4)] dot') == '(-5,10)' ]]
+[[ $("$cli" '[3 (0,4)] abs') == 5 ]]
+[[ $("$cli" '[(0,1) 0 0] [0 1 0] cross') == '[(0,0) (0,0) (0,1)]' ]]
+[[ $("$cli" '[1] (0,1) * (0,1) /') == '[(1,0)]' ]]
 for bad in '[(1,)]' '[1 clear 2]' '[[1 2][3]]' '[1 2'; do
     if "$cli" --json "42 $bad" >"$XDG_STATE_HOME/bad-array"; then exit 1; fi
     grep -Fq '"rows":["42"]' "$XDG_STATE_HOME/bad-array"

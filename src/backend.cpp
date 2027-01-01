@@ -1762,10 +1762,11 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     const bool scale = key == "*" || key == "/";
     const bool vectorsOnly = key == "dot" || key == "cross";
     if (!left.isArray() || (vectorsOnly && !left.isVector())) return tr("Invalid number");
-    if (scale && !right.isUnitlessReal()) return tr("Invalid number");
+    if (scale && !right.isUnitlessReal() && !right.isComplex()) return tr("Invalid number");
     if (binary && !scale && (!right.isArray() || left.isMatrix() != right.isMatrix()))
         return tr("Invalid number");
-    if (left.complexArray() || right.complexArray()) return tr("Invalid number");
+    const bool complex = left.complexArray() || right.complexArray() || right.isComplex();
+    if (complex && left.isMatrix()) return tr("Invalid number");
     const int n = left.items.size();
     if (binary && !scale && (n != right.items.size() || left.columns != right.columns))
         return left.isMatrix() ? tr("Invalid array dimensions") : tr("Vector lengths must match");
@@ -1774,7 +1775,10 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
 
     if (key == "dot" || key == "abs") {
         QStringList y;
-        for (const auto &cell : left.items) y.append(cell.operand());
+        for (const auto &cell : left.items) {
+            y.append(cell.operand());
+            if (complex) y.append(cell.im());
+        }
         if (key == "abs") {
             const auto norm = Decimal::vectorNorm(y);
             if (norm.error != Decimal::Error::None) return mathMessage(norm.error);
@@ -1782,6 +1786,13 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
             return {};
         }
         QStringList x;
+        if (complex) {
+            for (const auto &cell : right.items) x.append(cell.coordinates());
+            const auto z = Decimal::complexDot(y, x);
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            stack.append(Value::complex(z.real, z.imaginary));
+            return {};
+        }
         for (const auto &cell : right.items) x.append(cell.operand());
         const auto result = Decimal::dotProduct(y, x);
         if (result.error != Decimal::Error::None) return mathMessage(result.error);
@@ -1795,6 +1806,21 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     result.columns = left.columns;
     result.items.reserve(n);
     for (int i = 0; i < n; ++i) {
+        if (complex) {
+            Decimal::ComplexResult z;
+            if (key == "cross") {
+                const int j = (i + 1) % 3, k = (i + 2) % 3;
+                z = Decimal::complexDot(left.items[j].coordinates() + left.items[k].coordinates(),
+                                        right.items[k].coordinates() + right.items[j].coordinates(), true);
+            } else {
+                const auto &a = left.items[i];
+                const auto &b = scale ? right : right.items[i];
+                z = Decimal::complexArithmetic(key, a.magnitude(), a.im(), b.magnitude(), b.im());
+            }
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            result.items.append(Value::complex(z.real, z.imaginary));
+            continue;
+        }
         Decimal::Fraction cell;
         if (key == "cross") {
             const int j = (i + 1) % 3, k = (i + 2) % 3;

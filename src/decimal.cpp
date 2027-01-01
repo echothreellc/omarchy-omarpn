@@ -906,6 +906,18 @@ Decimal::Fraction productResult(const mpq_class &value, bool exact) {
 }
 }
 
+Decimal::ComplexResult Decimal::complexDot(const QStringList &y, const QStringList &x, bool difference) {
+    mpq_class real, imag;
+    for (int i = 0; i < y.size(); i += 2) {
+        const auto a = coefficient(y[i]), b = coefficient(y[i + 1]);
+        const auto c = coefficient(x[i]), d = coefficient(x[i + 1]);
+        const int sign = difference && i ? -1 : 1;
+        real += sign * (a*c - b*d);
+        imag += sign * (a*d + b*c);
+    }
+    return exactComplexResult(real, imag);
+}
+
 Decimal::Fraction Decimal::dotProduct(const QStringList &y, const QStringList &x) {
     Q_ASSERT(y.size() == x.size());
     mpq_class sum;

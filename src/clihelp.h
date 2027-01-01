@@ -154,7 +154,7 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"sign", {"x sign → −1, 0, 1     z sign → z/|z|     (0,0) sign → (0,0)", "(3,4) sign → (0.6,0.8)"}},
         {"abs", {"z abs → |z|", "(3,4) abs → 5     [3 4] abs → 5"}},
         {"dot", {"y x dot → y · x", "[1 2 3] [4 5 6] dot → 32",
-                 QObject::tr("Use real vectors of equal length.")}},
+                 "[(1,2)] [(3,4)] dot → (-5,10)"}},
         {"cross", {"y x cross → y × x", "[1 0 0] [0 1 0] cross → [0 0 1]",
                    QObject::tr("CROSS requires two 3D vectors")}},
         {"arg", {"z arg → θ     −π < θ ≤ π (RAD)     z ≠ 0", "deg (0,2) arg → 90",

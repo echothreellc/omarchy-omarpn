@@ -141,7 +141,9 @@ row order, for example
 
 ## Vector calculations
 
-Use real Cartesian vectors. Addition, subtraction and `dot` require equal
+Use real or complex Cartesian vectors. As on the HP 48GX, `dot` multiplies
+without conjugation, so `[(1,2)] [(3,4)] dot` gives `(-5,10)`.
+`[3 (0,4)] abs` returns 5 using both coordinates of each element. Addition, subtraction and `dot` require equal
 lengths. For `cross`, enter two three-element vectors in **y × x** order.
 Reversing them reverses the sign of the result. To use a 2D vector in a
 cross product, supply zero as its third component.
@@ -158,7 +160,7 @@ cross product, supply zero as its third component.
 | Dot product | `[1 2 3] [4 5 6] dot` | `32` |
 | Cross product | `[1 0 0] [0 1 0] cross` | `[0 0 1]` |
 
-Multiplication accepts a unitless real scalar on either side. For scalar division
+Multiplication accepts a unitless real or complex scalar on either side. For scalar division
 the scalar must be x and nonzero. Use `dot` or `cross` for two vectors.
 Products accumulate before rounding. Exact fractions work in vector
 arithmetic, including `[1/3 1/2] [1 1] dot`, which returns `5/6`.

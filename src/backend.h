@@ -227,6 +227,8 @@ private:
         bool isString() const { return kind == Kind::String; }
         bool isProgram() const { return kind == Kind::Program; }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
+        QString im() const { return isComplex() ? imaginary : "0"; }
+        QStringList coordinates() const { return {magnitude(), im()}; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
         QString operand() const { return exact() ? fraction : text; }

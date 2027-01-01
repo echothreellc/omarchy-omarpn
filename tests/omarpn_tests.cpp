@@ -1688,7 +1688,7 @@ private slots:
         fail("1", "2", "cross", "Invalid number");
         fail("2", "[1 2]", "/", "Invalid number");
         fail("[1]", "3_m", "*", "Invalid number");
-        fail("[1]", "(1,2)", "*", "Invalid number");
+        fail("[1]", "1_m", "*", "Invalid number");
         fail("[1]", "0", "/", "Division by zero");
         fail("[1 9e10000]", "2", "*", "Numeric overflow");
         fail("[1e-10000]", "[0.01]", "dot", "Numeric underflow");
