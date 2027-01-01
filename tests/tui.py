@@ -1692,6 +1692,31 @@ else:
             t.send(b"/quit\r")
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/help /mode\r")
+        for example in ("RPN 25 sqrt → 5", "ALG sqrt(25) → 5", "FUN Sqrt[25] → 5"):
+            t.expect(example.encode())
+        t.send(b"\r\x04")
+
+    with launch("--session", "notations", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"deg 'sin(30)' algangle sto fun'Sin[Pi/2]' funangle sto\r")
+        t.send(b"/mode alg\rsqrt(25)\r/mode fun\rSqrt[49]\r\x0c")
+        t.expect("Sqrt[49]  →  7".encode())
+        t.send(b"\x04")
+    with launch("--session", "notations", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/mode fun\r/mode alg\r/mode rpn\rclear\rfunangle rcl\r\x0c")
+        t.expect(b"fun'Sin[Pi/2]'")
+        t.send(b"eval\r\x0c")
+        t.expect("eval  →  1".encode())
+        t.send(b"algangle rcl\r\x0c")
+        t.expect(b"'sin(30)'")
+        t.send(b"eval\r\x0c")
+        t.expect("eval  →  0.5".encode())
+        t.send(b"\x04")
+
     f11 = b"\033[23~"
     for literal, label in [(b"fun'Sin[1]'", "FUN expression · eval in radians"),
                            (b"'sin(1)'", "ALG expression · eval in session angle mode")]:
