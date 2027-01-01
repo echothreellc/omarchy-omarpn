@@ -410,6 +410,8 @@
   "List (%1)": "Liste (%1)",
   "String": "Chaîne",
   "Program": "Programme",
+  "FUN expression · eval in radians": "Expression FUN · eval en radians",
+  "ALG expression · eval in session angle mode": "Expression ALG · eval selon le mode angulaire de la session",
   "Expression": "Expression",
   "Value": "Valeur",
   "Enter complex number": "Saisir un nombre complexe",

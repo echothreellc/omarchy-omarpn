@@ -410,6 +410,8 @@
   "List (%1)": "Liste (%1)",
   "String": "Zeichenkette",
   "Program": "Programm",
+  "FUN expression · eval in radians": "FUN-Ausdruck · eval im Bogenmaß",
+  "ALG expression · eval in session angle mode": "ALG-Ausdruck · eval im Winkelmodus der Sitzung",
   "Expression": "Ausdruck",
   "Value": "Wert",
   "Enter complex number": "Komplexe Zahl eingeben",

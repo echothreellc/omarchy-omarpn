@@ -410,6 +410,8 @@
   "List (%1)": "List (%1)",
   "String": "String",
   "Program": "Program",
+  "FUN expression · eval in radians": "FUN expression · eval in radians",
+  "ALG expression · eval in session angle mode": "ALG expression · eval in session angle mode",
   "Expression": "Expression",
   "Value": "Value",
   "Enter complex number": "Enter complex number",

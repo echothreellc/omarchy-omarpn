@@ -778,7 +778,9 @@ QString valueType(const QVariantMap &fields, const View &view) {
     if (fields.contains("16")) return QObject::tr("Word") + "  " + view.base + "  " + view.wordSize;
     if (fields.contains("string")) return QObject::tr("String");
     if (fields.contains("program")) return QObject::tr("Program");
-    if (fields.contains("expression")) return QObject::tr("Expression");
+    if (fields.contains("expression"))
+        return fields.value("notation") == "FUN" ? QObject::tr("FUN expression · eval in radians")
+                                                 : QObject::tr("ALG expression · eval in session angle mode");
     return QObject::tr("Value");
 }
 

@@ -308,9 +308,12 @@ original draft and cursor.
 
 At 15 rows or taller, a stored-value preview follows the selection.
 In the inspector, press **Space** to switch between the list and the
-selected value's type, displayed text and stored literal. Use Up, Down
-or the page keys to scroll long values. Stored words include bits hidden
-by the current word size.
+selected value's type, displayed text and stored literal. For expressions,
+the type shows how `eval` handles angles. ALG uses the session angle
+setting and FUN always uses radians. See the [mode comparison](cli.md#entry-modes).
+
+Use Up, Down or the page keys to scroll long values. Stored words include
+bits hidden by the current word size.
 
 For matrices and vectors, **Space** opens a read-only grid. Move with
 the arrows and scroll long cell details with Page Up or Page Down.

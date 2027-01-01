@@ -886,6 +886,8 @@ QVariantMap Backend::inspectValue(const Value &value) const {
         const auto key = value.isString() ? "string" : value.isProgram() ? "program"
                        : value.isAlgebraic() || value.isFunctional() ? "expression" : "value";
         fields.insert(key, value.text);
+        if (value.isFunctional() || value.isAlgebraic())
+            fields.insert("notation", value.isFunctional() ? "FUN" : "ALG");
     }
     return fields;
 }

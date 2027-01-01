@@ -12,6 +12,20 @@ to open the interactive calculator. Desktop and CLI sessions stay separate.
 Enter `/mode` to see the current mode and all three choices. Type
 `/mode` followed by a space and press Tab to complete a name. Use `/help /mode` for help.
 
+The CLI and TUI share these modes. The second column runs immediately.
+Enter the literals and `input` commands in RPN mode to defer evaluation.
+
+| Mode | Enter to get 5 | Stored literal | Options for `input` | What `eval` does |
+| --- | --- | --- | --- | --- |
+| `/mode rpn` | `25 sqrt` | `<< 25 sqrt >>` | `{ rpn v obj }` | Runs the program on the stack |
+| `/mode alg` | `sqrt(25)` | `'sqrt(25)'` | `{ alg v obj }` | Evaluates with the session angle setting |
+| `/mode fun` | `Sqrt[25]` | `fun'Sqrt[25]'` | `{ fun v obj }` | Evaluates in radians |
+
+For example, enter `"Formula?" { fun v obj } input` and reply `Sqrt[25]`.
+The object remembers its notation. Enter `eval` to get 5. The `v` flag
+lets you correct invalid syntax. Omit `obj` to receive a string.
+Only evaluate trusted replies. See [Returning an object](interactive.md#returning-an-object).
+
 Use `/mode alg` for algebraic input. Enter `sqrt(3^2+4^2)` to push 5, then
 `/mode rpn` and `2 *` to get 10. Use explicit multiplication. Each expression
 pushes one result in a single undo step. Bare `/` still divides stack

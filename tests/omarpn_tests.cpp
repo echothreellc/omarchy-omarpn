@@ -3023,6 +3023,7 @@ private slots:
         QVERIFY(retried && prompts == 2);
         QCOMPARE(b.rows(), QStringList{"fun'Sin[Pi / 2]'"});
         QCOMPARE(b.inspectLevel(1).value("expression").toString(), b.rows().last());
+        QCOMPARE(b.inspectLevel(1).value("notation").toString(), QString("FUN"));
         b.press("undo");
         b.press("redo");
         QCOMPARE(prompts, 2);
@@ -6650,6 +6651,7 @@ private slots:
         QCOMPARE(b.inspectLevel(1)["string"].toString(), QString(R"("a.b")"));
         push("'2+3'");
         QCOMPARE(b.inspectLevel(1)["expression"].toString(), QString("'2+3'"));
+        QCOMPARE(b.inspectLevel(1).value("notation").toString(), QString("ALG"));
         push("« 2 sq »");
         QCOMPARE(b.inspectLevel(1)["program"].toString(), b.rows(true).last());
         push("{ }");

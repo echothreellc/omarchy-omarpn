@@ -410,6 +410,8 @@
   "List (%1)": "Liste (%1)",
   "String": "Tekststreng",
   "Program": "Program",
+  "FUN expression · eval in radians": "FUN-udtryk · eval i radianer",
+  "ALG expression · eval in session angle mode": "ALG-udtryk · eval med sessionens vinkelenhed",
   "Expression": "Udtryk",
   "Value": "Værdi",
   "Enter complex number": "Indtast komplekst tal",

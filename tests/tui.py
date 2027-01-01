@@ -1693,6 +1693,16 @@ else:
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
     f11 = b"\033[23~"
+    for literal, label in [(b"fun'Sin[1]'", "FUN expression · eval in radians"),
+                           (b"'sin(1)'", "ALG expression · eval in session angle mode")]:
+        with launch("--fresh", "--no-config") as t:
+            t.expect(b"OmaRPN")
+            t.send(literal + b"\r" + f11 + b" \x0c")
+            t.expect(label.encode())
+            t.expect(b"Stored")
+            t.expect(literal)
+            t.send(b"\033\033\x04")
+
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"32 idn\r" + f11 + b" \x0c")
