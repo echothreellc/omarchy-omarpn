@@ -417,8 +417,29 @@ QJsonObject matrixPairs(const QList<Decimal::ComplexResult> &values, int columns
     return success({{"type","complex_matrix"},{"value",rows}});
 }
 
+// Limit the entire real block (2m x 2n) before entering exact elimination.
+// A solve accepts a single column b followed by the coefficient matrix A.
+QJsonObject complexSolve(const QString &key, const ComplexGrid &y, const ComplexGrid &x,
+                         const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const bool solve = key == "/" || key == "lsq";
+    const auto &a = solve ? x : y;
+    const int op = solve ? 2 : 1;
+    if (key != "lsq" && a.rows != a.columns)
+        return failure("SHAPE_MISMATCH", "Expected a square coefficient matrix.", op);
+    if (solve && (y.columns != 1 || y.rows != a.rows))
+        return failure("SHAPE_MISMATCH", "Supply a matching right-hand column before A.", op);
+    if (a.rows > 4 || a.columns > 4)
+        return failure("WORK_LIMIT", "Complex elimination allows up to 4 rows and columns.", op);
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    const auto values = Decimal::complexSystem(key, a.data, a.columns, solve ? y.data : QStringList{});
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (values.isEmpty()) return failure("SINGULAR_MATRIX", "Singular coefficient matrix.", op);
+    if (key == "det") return scalarPair(values.first());
+    return matrixPairs(values, solve ? 1 : a.columns);
+}
+
 QJsonObject complexMatrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
-    const auto invalid = instruction(tokens, {"conj","trn"}, {"+","-","*"});
+    const auto invalid = instruction(tokens, {"conj","trn","det","inv"}, {"+","-","*","/","lsq"});
     if (!invalid.isEmpty()) return invalid;
     const auto key = tokens.last().toString();
     ComplexGrid y, x;
@@ -426,6 +447,8 @@ QJsonObject complexMatrices(const QJsonArray &tokens, const std::atomic_bool &st
     if (!y.read(tokens[0])) return failure("INVALID_TOKEN", "Expected rectangular complex matrix up to 16x16.", 0);
     if (tokens.size() == 3 && !x.read(tokens[1]))
         return failure("INVALID_TOKEN", "Expected rectangular complex matrix up to 16x16.", 1);
+    if (key == "det" || key == "inv" || key == "/" || key == "lsq")
+        return complexSolve(key, y, x, stop, deadline);
     const bool product = key == "*", transpose = key == "trn";
     if (product && y.columns != x.rows)
         return failure("SHAPE_MISMATCH", "Left columns must equal right rows.", 2);
@@ -460,16 +483,25 @@ TypedTool complexMatrixTool() {
     const QJsonArray a{QJsonArray{QJsonObject{{"real","1"},{"imaginary","2"}}, "3"}};
     const auto output = objectSchema({{"type", QJsonObject{{"const","complex_matrix"}}},
                                       {"value", arraySchema(arraySchema(pairSchema(),16),16)}});
+    const QJsonArray square{QJsonArray{QJsonObject{{"real","1"},{"imaginary","1"}}, "2"},
+                            QJsonArray{"3",QJsonObject{{"real","4"},{"imaginary","-1"}}}};
+    const QJsonArray b{QJsonArray{QJsonObject{{"real","5"},{"imaginary","1"}}},
+                       QJsonArray{QJsonObject{{"real","11"},{"imaginary","-2"}}}};
     return tool("calculate_complex_matrix",
         "Rectangular 1–16 rows and columns. Real strings or {real,imaginary} string pairs. "
-        "64 significant digits, exponent ±128. One operation. TRN takes the adjoint.", 3,
-        arraySchema(arraySchema(complexCellSchema(),16),16), output,
+        "64 significant digits, exponent ±128. One operation. TRN takes the adjoint. "
+        "Det, inv, / and lsq up to 4x4. Solve with b column then A.", 3,
+        arraySchema(arraySchema(complexCellSchema(),16),16), {{"oneOf", QJsonArray{pairSchema(true),output}}},
         {operation("conj","Conjugate entries","matrix","complex_matrix",{a,"conj"}),
          operation("trn","Conjugate transpose","matrix","complex_matrix",{a,"trn"}),
          operation("+","Equal shape addition","left right","complex_matrix",{a,a,"+"}),
          operation("-","Equal shape subtraction","left right","complex_matrix",{a,a,"-"}),
          operation("*","Matrix product","left right","complex_matrix",
-                   {a,QJsonArray{QJsonArray{"1"},QJsonArray{"2"}},"*"})}, complexMatrices);
+                   {a,QJsonArray{QJsonArray{"1"},QJsonArray{"2"}},"*"}),
+         operation("det","Square determinant","matrix","complex",{square,"det"}),
+         operation("inv","Square inverse","matrix","complex_matrix",{square,"inv"}),
+         operation("/","Square solve A x = b","b A","complex_matrix",{b,square,"/"}),
+         operation("lsq","Minimum-norm least squares","b A","complex_matrix",{b,square,"lsq"})}, complexMatrices);
 }
 #endif
 

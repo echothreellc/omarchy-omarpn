@@ -105,6 +105,28 @@ def matrices(call):
     assert run(a, [["1"], ["2"]], "*")["result"]["value"] == [[pair(7, 2)]]
 
 
+def systems(call):
+    def run(*tokens):
+        return call("calculate_complex_matrix", tokens)
+
+    a = [[pair(1, 1), "2"], ["3", pair(4, -1)]]
+    b = [[pair(5, 1)], [pair(11, -2)]]
+    x = run(b, a, "/")["result"]["value"]
+    assert x == [[pair(1)], [pair(2)]]
+    assert run(a, x, "*")["result"]["value"] == b
+    assert run(a, "det")["result"] == dict(pair(-1, 3), type="complex")
+    singular = [["1", pair(0, 1)], ["2", pair(0, 2)]]
+    assert run(singular, "det")["result"]["real"] == "0"
+    for args in ((singular, "inv"), (b, singular, "/")):
+        assert run(*args)["error"]["code"] == "SINGULAR_MATRIX"
+    assert run(b, "inv")["error"]["code"] == "SHAPE_MISMATCH"
+    assert run(a, b, "/")["error"]["tokenIndex"] == 2
+    assert run(b, [["1"]], "lsq")["error"]["code"] == "SHAPE_MISMATCH"
+    assert run([["2"], ["4"]], singular, "lsq")["result"]["value"] == [[pair(1)], [pair(0,-1)]]
+    assert run([["1"]*5]*5, "inv")["error"]["code"] == "WORK_LIMIT"
+    assert run([[pair(0, 1)]], "inv")["result"]["value"] == [[pair(0, -1)]]
+
+
 def verify(binary):
     opts = SimpleNamespace(url=None, unix=None, spawn=binary, transport="stdio", token_file=None)
     with client_for(opts) as client:
@@ -116,6 +138,7 @@ def verify(binary):
 
         vectors(call)
         matrices(call)
+        systems(call)
 
 
 if __name__ == "__main__":
