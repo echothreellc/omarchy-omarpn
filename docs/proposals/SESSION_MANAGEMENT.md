@@ -21,16 +21,16 @@ Start with `omarpn-cli --session mortgage` in a terminal. Assume a new
 session with no startup script.
 
 ```text
-omarpn[mortgage]> 250000
+RPN[mortgage]> 250000
 X 1  250000
-omarpn[mortgage]> /session copy alternative
+RPN[mortgage]> /session copy alternative
 Created session alternative
-omarpn[mortgage]> /session use alternative
+RPN[mortgage]> /session use alternative
 Switched to session alternative
 X 1  250000
-omarpn[alternative]> 20000 -
+RPN[alternative]> 20000 -
 X 1  230000
-omarpn[alternative]> /session -
+RPN[alternative]> /session -
 Switched to session mortgage
 X 1  250000
 ```
@@ -51,7 +51,7 @@ Copying alone leaves the source active.
 
 Session names are case-sensitive. Use 1–64 ASCII letters, digits, underscores
 or hyphens, starting with a letter or digit. The unnamed session has no name
-and uses the prompt `omarpn>`. Opening `--session NAME` from the shell
+and uses the prompt `RPN>`. Opening `--session NAME` from the shell
 asks before creating a missing name.
 
 ### What travels with a session
@@ -157,7 +157,7 @@ both name locks during the move. The unnamed calculator can be copied but
 cannot be renamed or deleted.
 
 ```text
-omarpn[mortgage]> /session delete alternative
+RPN[mortgage]> /session delete alternative
 Delete session 'alternative' and all its history? [y/N] y
 Deleted session alternative
 ```

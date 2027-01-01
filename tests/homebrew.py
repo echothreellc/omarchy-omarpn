@@ -33,13 +33,13 @@ with subprocess.Popen([binary, "--no-color", "--no-config"], cwd=home, env=env,
             del pending[:pending.index(token) + len(token)]
 
         if save:
-            expect(b"omarpn>")
+            expect(b"RPN>")
             os.write(master, b"1/3\r")
             expect(b"X 1  1/3")
-            expect(b"omarpn>")
+            expect(b"RPN>")
             os.write(master, b"/llm retrieval status\r")
             expect(b"backend = sqlite-vec\r\n")
-            expect(b"omarpn>")
+            expect(b"RPN>")
             os.write(master, b"/quit\r")
         else:
             expect(b"1/3")

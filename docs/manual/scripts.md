@@ -69,9 +69,9 @@ Use `/run PATH` to run a file on the current stack. For example, if
 `double.rpn` contains `2 *`, try:
 
 ```text
-omarpn> 21
+RPN> 21
 X 1  21
-omarpn> /run double.rpn
+RPN> /run double.rpn
 X 1  42
 ```
 

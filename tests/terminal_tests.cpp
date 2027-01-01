@@ -590,7 +590,7 @@ int main(int argc, char **argv) try {
 #endif
         CHECK(shell.waitForStarted());
         QByteArray transcript;
-        const QByteArray prompt = "omarpn[parity]> ";
+        const QByteArray prompt = "RPN[parity]> ";
         auto waitForOutput = [&](const QByteArray &ending) {
             const QDeadlineTimer deadline(5000);
             QByteArray output = shell.readAllStandardOutput();

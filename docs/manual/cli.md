@@ -372,11 +372,11 @@ either `<< >>` or `« »`. Closing the outer program pushes a program object.
 To store it immediately, include its quoted name and `sto` on the closing line.
 
 ```text
-omarpn> « → a b
+RPN> « → a b
 ...>   « a sq
 ...>     b sq + sqrt »
 ...> » 'hypotenuse' sto
-omarpn> 3 4 hypotenuse
+RPN> 3 4 hypotenuse
 X 1  5
 ```
 
@@ -385,7 +385,7 @@ list. Finish the last row and close the outer bracket to submit the whole
 array. For example, the following matrix has determinant −2.
 
 ```text
-omarpn> [[1 2]
+RPN> [[1 2]
 ...> [3 4]] det
 X 1  -2
 ```
@@ -400,7 +400,7 @@ As with other RPN errors, earlier tokens on the line can still run. For
 example, `3 'rate` pushes 3 before reporting the missing quote.
 
 ```text
-omarpn> '2 + \
+RPN> '2 + \
 ...> 3' eval
 X 1  5
 ```

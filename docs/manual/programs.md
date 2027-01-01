@@ -7,8 +7,8 @@
 Store a sequence of operations under a name and use it inline at the prompt:
 
 ```text
-omarpn> << 3 ^ >> 'cube' sto
-omarpn> 3 cube 4 square +
+RPN> << 3 ^ >> 'cube' sto
+RPN> 3 cube 4 square +
 X 1  43
 ```
 
@@ -159,8 +159,8 @@ copy and any unsaved draft.
 Use `→` or `->` followed by parameter names and a delimited body. For example:
 
 ```text
-omarpn> « → a b « a square b square + sqrt » » 'hypot' sto
-omarpn> 3 4 hypot
+RPN> « → a b « a square b square + sqrt » » 'hypot' sto
+RPN> 3 4 hypot
 X 1  5
 ```
 
@@ -189,8 +189,8 @@ Use lowercase `if … then … else … end` inside a named program. For example
 this program returns the larger of two inputs:
 
 ```text
-omarpn> << -> a b << if a b > then a else b end >> >> larger sto
-omarpn> 9 3 larger
+RPN> << -> a b << if a b > then a else b end >> >> larger sto
+RPN> 9 3 larger
 X 1  9
 ```
 
@@ -241,10 +241,10 @@ Use `case … end` to test alternatives in order. Each branch has its own
 `then … end`. The final `end` closes the whole structure.
 
 ```text
-omarpn> << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >> classify sto
-omarpn> -3 classify
+RPN> << case enter 0 < then drop -1 end enter 0 > then drop 1 end drop 0 end >> classify sto
+RPN> -3 classify
 X 1  -1
-omarpn> 0 classify
+RPN> 0 classify
 Y 2  -1
 X 1  0
 ```
@@ -263,10 +263,10 @@ On success, it jumps to the optional `else` branch or continues after `end`.
 Unlike `if`, `iferr` does not consume a test value.
 
 ```text
-omarpn> << iferr inv then drop 0 end >> safeInv sto
-omarpn> 0 safeInv
+RPN> << iferr inv then drop 0 end >> safeInv sto
+RPN> 0 safeInv
 X 1  0
-omarpn> 4 safeInv
+RPN> 4 safeInv
 Y 2  0
 X 1  0.25
 ```
@@ -286,8 +286,8 @@ Use `first last start … next` to repeat a calculation without naming a
 counter. This program doubles 1 three times.
 
 ```text
-omarpn> << 1 1 3 start 2 * next >> tripleDouble sto
-omarpn> tripleDouble
+RPN> << 1 1 3 start 2 * next >> tripleDouble sto
+RPN> tripleDouble
 X 1  8
 ```
 
@@ -300,8 +300,8 @@ of each step without naming the counter. This example doubles 1 at counter
 values 5, 3 and 1.
 
 ```text
-omarpn> << 1 5 1 start 2 * -2 step >> powers sto
-omarpn> powers
+RPN> << 1 5 1 start 2 * -2 step >> powers sto
+RPN> powers
 X 1  8
 ```
 
@@ -312,8 +312,8 @@ Use `first last for name … next` to count upward in a named program.
 This example sums 1 through 5:
 
 ```text
-omarpn> << 0 1 5 for i i + next >> total sto
-omarpn> total
+RPN> << 0 1 5 for i i + next >> total sto
+RPN> total
 X 1  15
 ```
 
@@ -329,8 +329,8 @@ Use `first last for name … increment step` to choose the increment.
 For example, sum the odd numbers from 5 down to 1.
 
 ```text
-omarpn> << 0 5 1 for i i + -2 step >> odds sto
-omarpn> odds
+RPN> << 0 5 1 for i i + -2 step >> odds sto
+RPN> odds
 X 1  9
 ```
 
@@ -343,8 +343,8 @@ You can use fractions or compute the increment each time. For example,
 Use `while … repeat … end` when the test should run before every iteration:
 
 ```text
-omarpn> << while enter 0 > repeat 1 - end >> down sto
-omarpn> 3 down
+RPN> << while enter 0 > repeat 1 - end >> down sto
+RPN> 3 down
 X 1  0
 ```
 
@@ -355,10 +355,10 @@ Any other unitless real value runs the body, then `end` returns to the test.
 Use `do … until … end` to run the body at least once and test after each pass.
 
 ```text
-omarpn> << do 1 + until enter 3 >= end >> up sto
-omarpn> 0 up
+RPN> << do 1 + until enter 3 >= end >> up sto
+RPN> 0 up
 X 1  3
-omarpn> 5 up
+RPN> 5 up
 Y 2  3
 X 1  6
 ```
@@ -380,11 +380,11 @@ Write an equation in single quotes and use `define` to store it. To call
 the function, push the arguments from left to right and type its name.
 
 ```text
-omarpn> 'cube(x)=x^3' define
-omarpn> 3 cube
+RPN> 'cube(x)=x^3' define
+RPN> 3 cube
 X 1  27
-omarpn> 'diff(a,b) = a - b' define
-omarpn> 10 3 diff
+RPN> 'diff(a,b) = a - b' define
+RPN> 10 3 diff
 Y 2  27
 X 1  7
 ```
@@ -394,7 +394,7 @@ on the stack until you evaluate it. You can include spaces inside the quotes
 and nest calls to functions created with `define`.
 
 ```text
-omarpn> clear 'diff(cube(3), 2)' eval
+RPN> clear 'diff(cube(3), 2)' eval
 X 1  25
 ```
 

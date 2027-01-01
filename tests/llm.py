@@ -156,7 +156,7 @@ class Terminal:
             self.close_report()
         else:
             self.send("\x1b")
-            self.expect("omarpn>")
+            self.expect("RPN>")
 
     def confirmation(self):
         raw = b""
@@ -194,7 +194,7 @@ def terminal(env, *args, client=binary):
         try:
             term = Terminal(master, client.name.endswith("-tui"))
             term.proc = proc
-            term.expect("OmaRPN" if client.name.endswith("-tui") else "omarpn>")
+            term.expect("OmaRPN" if client.name.endswith("-tui") else "RPN>")
             yield term
             term.send("/quit\r")
             deadline = time.monotonic() + 5
@@ -233,7 +233,7 @@ def check_recovery(env, server, config, native, execution):
                 term.send("/llm inspect on\r")
                 term.expect("scrollback")
                 if not tui:
-                    term.expect("omarpn>")
+                    term.expect("RPN>")
             term.send("/llm test\r")
             if mode in ("cancel", "timeout"):
                 term.wait_for_provider(ready)
@@ -246,7 +246,7 @@ def check_recovery(env, server, config, native, execution):
             if mode in ("cancel", "timeout"):
                 assert finished.wait(2)
             if not tui:
-                term.expect("omarpn>")
+                term.expect("RPN>")
             if mode in ("auth", "normal", "cancel", "unavailable"):
                 term.send("/llm inspect\r")
                 if mode in ("auth", "normal"):
@@ -261,7 +261,7 @@ def check_recovery(env, server, config, native, execution):
                 else:
                     term.expect("No inspection data")
                 if not tui:
-                    term.expect("omarpn>")
+                    term.expect("RPN>")
             assert len(server.calls) == i + 1, (mode, server.calls)
         assert state.read_bytes() == before[0] and history.read_bytes() == before[1]
         term.send("5 +\r")
@@ -411,14 +411,14 @@ def check_security(env, server, config, native):
                 term.confirmation()
                 term.send(key)
                 term.expect("Cancelled")
-                term.expect("omarpn>")
+                term.expect("RPN>")
             term.send("/ask killed-secret\x01\x0bprivate-denied\r")
             term.expect("Allow sending questions to this provider?")
             term.confirmation()
             term.send("n\r")
             term.expect("Cancelled")
             assert not server.calls
-            term.expect("omarpn>")
+            term.expect("RPN>")
     with terminal(env, "--fresh") as term:
         # Missing credentials stop the request before any socket opens.
         term.send("/ask fixture question\r")
@@ -853,22 +853,22 @@ def check_ask(env, server, config):
         term.expect("Probe sends a public sample.")
         term.expect("shares consent with /ask")
         term.expect("Only loopback skips confirmation")
-        term.expect("omarpn>")
+        term.expect("RPN>")
         term.send("/help /ask\r")
         term.expect("Check setup and destination with /llm status.")
         term.expect("Setup is local.")
         term.expect("any API key without encryption")
         term.expect("Questions stay out of command history.")
         term.expect("Accept to put the result on the stack.")
-        term.expect("omarpn>")
+        term.expect("RPN>")
         assert not server.calls
         term.send("/ask\r")
         term.expect("/ask QUESTION")
-        term.expect("omarpn>")
+        term.expect("RPN>")
         term.send("/ask private draft")
         assert b"\n" not in term.expect("private draft")
         term.send("\x1b")
-        assert b"/ask QUESTION" not in term.expect("omarpn>")
+        assert b"/ask QUESTION" not in term.expect("RPN>")
         term.send("/as\t")
         prefix = "\x1b[36m/ask\x1b[0m " if "highlight = on" in config.read_text() else "/ask "
         assert b"\n" not in term.expect(prefix)
@@ -901,7 +901,7 @@ def check_ask(env, server, config):
             term.expect("\n? ")
             term.send(key)
             term.expect("Cancelled")
-            term.expect("omarpn>")
+            term.expect("RPN>")
             ready, release, finished = server.gate = (threading.Event(), threading.Event(), threading.Event())
             server.mode = "cancel"
             term.send("/ask cancellable\r")
@@ -913,7 +913,7 @@ def check_ask(env, server, config):
             finally:
                 release.set()
             assert finished.wait(3)
-            term.expect("omarpn>")
+            term.expect("RPN>")
             server.mode = "story"
         term.send("23 4 +\r")
         term.expect("27")
@@ -1016,7 +1016,7 @@ def check_review(env, server, config, execution):
     session = execution == "session"
     with terminal(env) as term:
         term.send("87\r")
-        term.expect("omarpn>")
+        term.expect("RPN>")
         before = history.read_bytes(), state.read_bytes()
         server.answers = [broken]
         term.send("/llm inspect on\r")
@@ -1075,7 +1075,7 @@ def check_review(env, server, config, execution):
         term.expect("Esc Discard")
         assert len(solver_calls(server)) == 1 and (history.read_bytes(), state.read_bytes()) == before
         term.send("\r" if session else "\x1b")
-        term.expect("omarpn>")
+        term.expect("RPN>")
         if session:
             assert history.read_bytes().splitlines() == [b"87", b"1 3 /"]
             term.send("/full\r")
@@ -1088,7 +1088,7 @@ def check_review(env, server, config, execution):
         report = term.expect("calls = 2")
         assert b"retrieval = semantic  count = 1  references = [percent.discount]" in report
         assert b"validation = division by zero" in report and b"1 3 /" not in report and b"private-trace" not in report
-        term.expect("omarpn>")
+        term.expect("RPN>")
         for key in ("\x1b", "\x07", "\x04", "\x03"):
             for editing in (False, True):
                 server.answers = [solved]
@@ -1098,12 +1098,12 @@ def check_review(env, server, config, execution):
                     term.send("e")
                     term.expect("100 20 100 / *")
                 term.send(key)
-                term.expect("omarpn>")
+                term.expect("RPN>")
         assert len(solver_calls(server)) == 9
         # The search query is visible, but no question should be recalled.
         # On a failed search Ctrl+G first clears the query, then exits.
         term.send("\x12private\x07\x07\x01\x0b/history\r")
-        recovered = term.expect("omarpn>")
+        recovered = term.expect("RPN>")
         assert b"bck?" in recovered and b"87" in recovered
         assert b"private price 20% off" not in recovered and b"private cancel" not in recovered
         assert b"100 20" not in recovered
@@ -1112,9 +1112,9 @@ def check_review(env, server, config, execution):
     with terminal(env) as term:
         if session:
             term.send("undo\r")
-            assert b"0.333333" not in term.expect("omarpn>")
+            assert b"0.333333" not in term.expect("RPN>")
         term.send("stack\r")
-        stack = term.expect("omarpn>")
+        stack = term.expect("RPN>")
         assert b"87" in stack and b"0.333333" not in stack
         if session:
             server.answers = [solved]
@@ -1125,11 +1125,11 @@ def check_review(env, server, config, execution):
             try:
                 term.send("\r")
                 term.expect("Result added to the stack, but the session could not be saved.")
-                term.expect("omarpn>")
+                term.expect("RPN>")
             finally:
                 lock.rmdir()
             term.send("undo\r")
-            result = term.expect("omarpn>")
+            result = term.expect("RPN>")
             assert b"87" in result and b"20" not in result
     with terminal(env, "--no-color") as term:
         server.answers = [broken]
@@ -1140,7 +1140,7 @@ def check_review(env, server, config, execution):
         assert b"\x1b[31m" not in output and b"\x1b[1m" not in output
         term.expect("? 2 bogus")
         term.send("\x1b")
-        term.expect("omarpn>")
+        term.expect("RPN>")
     server.mode = "normal"
 
 

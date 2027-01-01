@@ -19,14 +19,14 @@ Enter two real matrices and multiply them in stack order. The left operand
 is y, the right operand is x.
 
 ```text
-omarpn> [[1 2][3 4]] coefficients sto
-omarpn> coefficients rcl [[5 6][7 8]] *
+RPN> [[1 2][3 4]] coefficients sto
+RPN> coefficients rcl [[5 6][7 8]] *
 X 1  [[19 22]
       [43 50]]
-omarpn> trn
+RPN> trn
 X 1  [[19 43]
       [22 50]]
-omarpn> {2 1} get
+RPN> {2 1} get
 X 1  22
 ```
 

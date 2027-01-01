@@ -22,14 +22,14 @@ scores. Each row represents one student. Each column represents one variable.
 Save the matrix as a named variable, then make a copy the active dataset.
 
 ```text
-omarpn> [[1 65][2 70][3 75][4 85][5 90]] exams sto
-omarpn> exams rcl stosig
-omarpn> mean
+RPN> [[1 65][2 70][3 75][4 85][5 90]] exams sto
+RPN> exams rcl stosig
+RPN> mean
 X 1  [3 77]
-omarpn> clear 1 2 colsig linfit lr
+RPN> clear 1 2 colsig linfit lr
 Y 2  57.5
 X 1  6.5
-omarpn> clear 6 predy
+RPN> clear 6 predy
 X 1  96.5
 ```
 

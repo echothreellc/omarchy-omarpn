@@ -28,7 +28,7 @@ def terminal(*args, **options):
             os.close(slave)
             slave = None
 
-            def exchange(keys="", expected=rb"(?:^|\n)(?:omarpn(?:\[\w+\])?|\.\.\.)?> $"):
+            def exchange(keys="", expected=rb"(?:^|\n)(?:RPN(?:\[\w+\])?|\.\.\.)?> $"):
                 if keys:
                     os.write(master, keys.encode())
                 output = b""
@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
     path = home / "Δ data.omarpn"
     with terminal("--no-color", "--session", "Lab") as lab:
         lab()
-        assert b"omarpn[Lab]>" in lab("+\n")
+        assert b"RPN[Lab]>" in lab("+\n")
         assert b"...>" in lab("<< 2\n")
         lab("* >> twice sto\n")
         assert b"X 1  42" in lab("21 twice\n")

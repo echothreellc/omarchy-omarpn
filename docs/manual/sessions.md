@@ -76,7 +76,7 @@ sessions. Other settings take effect on the next launch.
 ## Configurable prompt
 
 Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears
-before each command. Omit it to keep `omarpn>` or `omarpn[work]>` in RPN.
+before each command. Omit it to keep `RPN>` or `RPN[work]>` in RPN.
 Use `{mode}` for the active label (`RPN`, `ALG` or `FUN`). With no
 mode field, the CLI adds the ALG or FUN label to your custom prompt.
 The default FUN prompt is `FUN>`. Use `{mode} {angle}>` to show `FUN RAD>`.
@@ -155,7 +155,7 @@ omarpn-cli --list-sessions
 omarpn-cli --list-sessions --json
 ```
 
-The prompt shows the active name, for example `omarpn[work]>`. Each name
+The prompt shows the active name, for example `RPN[work]>`. Each name
 has its own stack, registers, variables, statistics, modes, last operands,
 undo/redo, saved results and command history. Type `/quit` and reopen the same
 name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
@@ -240,16 +240,16 @@ each session. An asterisk marks the active session.
 For example, try a calculation in a copy and switch back to the original.
 
 ```text
-omarpn[work]> 42
+RPN[work]> 42
 X 1  42
-omarpn[work]> /session copy trial
+RPN[work]> /session copy trial
 Created session trial
-omarpn[work]> /session use trial
+RPN[work]> /session use trial
 Switched to session trial
 X 1  42
-omarpn[trial]> 2 *
+RPN[trial]> 2 *
 X 1  84
-omarpn[trial]> /session -
+RPN[trial]> /session -
 Switched to session work
 X 1  42
 ```
@@ -281,16 +281,16 @@ At the interactive prompt, use `/results` to list saved calculations,
 without regard to case. For example, in an empty session:
 
 ```text
-omarpn> 10 4 /
+RPN> 10 4 /
 X 1  2.5
-omarpn> 49 sqrt
+RPN> 49 sqrt
 Y 2  2.5
 X 1  7
-omarpn> /results
+RPN> /results
     1  10 4 /  →  2.5
     2  49 sqrt  →  7
-omarpn> clear
-omarpn> 2 result
+RPN> clear
+RPN> 2 result
 X 1  7
 ```
 

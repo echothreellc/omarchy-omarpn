@@ -1084,7 +1084,7 @@ if (( BASH_VERSINFO[0] >= 4 )) && command -v timeout >/dev/null &&
     [[ $session == *"X 1  \"it's  X\""* ]]
     session=$(printf '%s\n' '9 << "Ready" 1 disp 7 freeze >> show sto show' '1 +' '/quit' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
-    [[ $session == *$'\r\nReady\r\nomarpn> 1 +\r\nX 1  10'* ]]
+    [[ $session == *$'\r\nReady\r\nRPN> 1 +\r\nX 1  10'* ]]
     session=$(OMARPN_CLI="$cli" TERM=xterm timeout 6 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null <<'EOF'
 "Move?" "5" input
 
@@ -1336,7 +1336,7 @@ stack
 EOF
     )
     [[ $session == *'...> /show'$'\r\n<< -> x\r\n« x\r\n'*'...> >> power2 sto'*'X 1  9'*'X 1  8'* ]]
-    [[ $session == *'omarpn> stack'$'\r\nY 2  9\r\nX 1  8'*'X 1  3'*'omarpn> !!'$'\r\n1 2 +'* ]]
+    [[ $session == *'RPN> stack'$'\r\nY 2  9\r\nX 1  8'*'X 1  3'*'RPN> !!'$'\r\n1 2 +'* ]]
     [[ $session == *'1  << -> x « x square » >> power2 sto'*'2  3 power2'*"3  'double(x) = x * 2' define"*'6  1 2 +'* ]]
     session=$(printf '+\n<<\n2 *\n>> twice sto\n4 twice\n/quit\n' |
         XDG_STATE_HOME="$XDG_STATE_HOME/multi" OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --session multiline' /dev/null)
@@ -1348,8 +1348,8 @@ EOF
     session=$(printf '1 2 3 4 5 6 7 8 9 10\n11 12\nstack\n/full stack\n/full 2\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh --no-color' /dev/null)
     [[ $session == *$'9 10\r\n 10  1\r\n'*$'11 12\r\n  ⋮  2 more\r\n 10  3\r\n'* ]]
-    [[ $session == *$'omarpn> stack\r\n 12  1\r\n 11  2\r\n'*$'omarpn> /full stack\r\n 12  1\r\n'* ]]
-    [[ $session == *$'omarpn> /full 2\r\nY 2  11\r\n'* && $(grep -c '⋮' <<< "$session") == 1 ]]
+    [[ $session == *$'RPN> stack\r\n 12  1\r\n 11  2\r\n'*$'RPN> /full stack\r\n 12  1\r\n'* ]]
+    [[ $session == *$'RPN> /full 2\r\nY 2  11\r\n'* && $(grep -c '⋮' <<< "$session") == 1 ]]
     # Verify live painting before submitting, then edit and check the raw history.
     start_cli_pty PAINT env NO_COLOR= XDG_STATE_HOME="$XDG_STATE_HOME/paint" OMARPN_CLI="$cli" TERM=xterm timeout 8 script -qec '"$OMARPN_CLI" --no-config' /dev/null
     read -r -d '>' -t 4 -u "${PAINT[0]}" prompt
@@ -1426,7 +1426,7 @@ EOF
     session=$(printf '[3 (0,4)] abs\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
     [[ $session == *$'\033[1;32m5\033[0m'* && $session != *$'\033[32m[3 (0,4)]'* ]]
     session=$(printf '49 sqrt\n[[3 4]] svd\n2 idn svl\n[[2 3][0 6]] schur egv drop egvl\n[[7 8]] stosig rclsig median\n[[1 4][2 2]] stosig 1 2 colsig cov\nlinfit lr 3 predy\n[[1 3][2 12][3 27]] stosig bestfit 4 predy\n2 4 2 utpf\n/quit\n' | NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *$'\033[1;36momarpn>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
+    [[ $session == *$'\033[1;36mRPN>'*'49 sqrt'*$'\033[1;32m7\033[0m'* && $session != *$'\033[36msqrt'* ]]
     [[ $session == *'[[3 4]] svd'*'[5]'*'2 idn svl'*'[1 1]'* && $session != *$'\033[36msv'* ]]
     [[ $session == *'bestfit 4 predy'*$'\033[1;32m48\033[0m'* && $session != *$'\033[36mbestfit'* ]]
     [[ $session == *'2 4 2 utpf'*$'\033[1;32m0.25\033[0m'* && $session != *$'\033[36mutpf'* ]]
@@ -1438,7 +1438,7 @@ EOF
     # The editor must account for invisible prompt bytes during completion and search.
     start_cli_pty COLOR env NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null
     read -r -d '>' -t 4 -u "${COLOR[0]}" prompt
-    [[ $prompt == *$'\033[1;36momarpn' ]]
+    [[ $prompt == *$'\033[1;36mRPN' ]]
     printf '49 sqr\t\n2\n\022sqrt\n0 /\n/quit\n' >&"${COLOR[1]}"
     session=$(cat <&"${COLOR[0]}")
     [[ $session == *$'\033[36mY 2\033[0m  \033[36m2\033[0m\r\n\033[1;32mX 1\033[0m  \033[1;32m7\033[0m'* ]]
@@ -1576,9 +1576,9 @@ EOF
     precise=0.$(printf '3%.0s' {1..64})
     session=$(printf '/full\n1 3 /\n/ful\t\ndup stoA\nenter\nthird sto\n5\n/full 2\n/full sta\t\n/full regs\n/full vars\n/full results\n/full 0\n/full 3\nundo\n/results\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *'Empty stack'*"X 1  $precise"*"/full 2"$'\r\n'"Y 2  $precise"$'\r\nomarpn>'* ]]
+    [[ $session == *'Empty stack'*"X 1  $precise"*"/full 2"$'\r\n'"Y 2  $precise"$'\r\nRPN>'* ]]
     [[ $session == *"Y 2  $precise"$'\r\nX 1  5'*"A = $precise"*"third = $precise"*"1  1 3 /  →  $precise"* ]]
-    [[ $session == *'Invalid stack level'*'Invalid stack level'*$'undo\r\nX 1  0.3333333333\r\n'*$'2  5  →  5\r\nomarpn>'* ]]
+    [[ $session == *'Invalid stack level'*'Invalid stack level'*$'undo\r\nX 1  0.3333333333\r\n'*$'2  5  →  5\r\nRPN>'* ]]
     # Cross a process boundary with a nonzero 64th digit hidden by display rounding.
     near_one=$(printf '1.%062d1' 0)
     printf '1 3 / dup stoA\n%s\n/quit\n' "$near_one" |
@@ -1605,10 +1605,10 @@ EOF
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1' /dev/null >/dev/null
     session=$(printf '+\nstack\n/history\n/results\n99\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session lab' /dev/null)
-    [[ $session == *'omarpn[lab]>'*'Empty stack'*'No matching results'* && $session != *'49 sqrt'* ]]
+    [[ $session == *'RPN[lab]>'*'Empty stack'*'No matching results'* && $session != *'49 sqrt'* ]]
     session=$(printf '/history\n/results\nundo\nA\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session work-1 --no-color' /dev/null)
-    [[ $session == *'X 1  7'*'omarpn[work-1]>'*'2  49 sqrt'*'49 sqrt  →  7'*'X 1  49'*'X 1  42'* ]]
+    [[ $session == *'X 1  7'*'RPN[work-1]>'*'2  49 sqrt'*'49 sqrt  →  7'*'X 1  49'*'X 1  42'* ]]
     [[ $("$cli" --list-sessions) == $'(unnamed)\nlab\nscripts\nwork-1' ]]
     printf 'default_session = lab\n' > "$XDG_CONFIG_HOME/omarpn-cli/config"
     "$cli" --list-sessions | diff -u <(printf '(unnamed)\nlab (default)\nscripts\nwork-1\n') -
@@ -1618,7 +1618,7 @@ EOF
     if OMARPN_CLI="$cli" timeout 5 script -qec '"$OMARPN_CLI" --fresh --session work-1' /dev/null </dev/null >/dev/null; then exit 1; fi
     session=$(printf 'stack\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
-    [[ $session == *'omarpn> stack'*'X 1  5'* && $session != *'X 1  42'* ]]
+    [[ $session == *'RPN> stack'*'X 1  5'* && $session != *'X 1  42'* ]]
     # Switch while keeping the calculator, libedit and disk histories together.
     XDG_STATE_HOME=$original_state_home/management
     managed=$XDG_STATE_HOME/omarpn-cli/sessions
@@ -1641,7 +1641,7 @@ EOF
     [[ ! -d $managed/lab && $(stat -c %a "$managed/archive/history") == 600 ]]
     cmp "$managed/engineering/history" "$managed/archive/history"
     session=$(printf '/session use archive\n/history\n/results\nundo\n/session use engineering\n\033[A\n/session -\nredo\n/quit\n' | run_session)
-    [[ $session == *'5  9 sqrt'*'9 sqrt  →  3'*'X 1  9'*'omarpn[engineering]>'*'9 sqrt'*'X 1  3'*'omarpn[archive]> redo'*'X 1  3'* ]]
+    [[ $session == *'5  9 sqrt'*'9 sqrt  →  3'*'X 1  9'*'RPN[engineering]>'*'9 sqrt'*'X 1  3'*'RPN[archive]> redo'*'X 1  3'* ]]
     session=$(printf '/session rename fail\n/session new ../bad\n/session use missing\n/session new draft\n/session copy draft\n/session use draft\n/session rename archive\n/session delete draft\n/session delete archive\n\n/session list\n/session delete archive\ny\n/quit\n' | run_session)
     [[ $session == *'Cannot rename the unnamed session'*'Invalid session name'*'Session unavailable'*'Session already exists'*'Session already active'* ]]
     [[ $session == *'Delete session'*'Last modified'*'archive'*'Deleted session archive'* && ! -e $managed/archive ]]
@@ -1693,7 +1693,7 @@ PYTHON
     printf 'invalid' > "$managed/broken/session"
     ln -s "$managed/draft" "$managed/link"
     session=$(printf '/session use broken\n/session use link\n/session copy draft --oops\nstack\n/quit\n' | run_session)
-    [[ $session == *'Cannot read session'*'Invalid session name'*'omarpn> stack'*'X 1  42'* ]]
+    [[ $session == *'Cannot read session'*'Invalid session name'*'RPN> stack'*'X 1  42'* ]]
     [[ $(cat "$managed/broken/session") == invalid ]]
     session=$(printf '/session\n/session list\n/session new hidden\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --no-config --fresh' /dev/null)
@@ -1712,7 +1712,7 @@ PYTHON
     start_cli_pty BUSY env OMARPN_CLI="$cli" TERM=xterm timeout 12 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null
     read -r -d '>' -t 4 -u "${BUSY[0]}" prompt
     session=$(printf '/session use draft\n/session delete draft\nstack\n/quit\n' | run_session)
-    [[ $session == *'already open'*'already open'*'omarpn> stack'*'X 1  42'* && -d $managed/draft ]]
+    [[ $session == *'already open'*'already open'*'RPN> stack'*'X 1  42'* && -d $managed/draft ]]
     if OMARPN_CLI="$cli" timeout 4 script -qec '"$OMARPN_CLI" --no-config --session draft' /dev/null </dev/null >/dev/null; then exit 1; fi
     printf '/quit\n' >&"${BUSY[1]}"
     cat <&"${BUSY[0]}" >/dev/null
@@ -1732,7 +1732,7 @@ PYTHON
     [[ ! -d $managed/home && $(head -1 "$session_config/omarpn-cli/config") == 'default_session = home' ]]
     printf '9\n0 /\n' > "$session_config/omarpn-cli/startup.rpn"
     session=$(printf '+\n55\n/session new failed\nstack\n/session use trial\n/session delete home\ny\n/session -\n/quit\n' | with_startup)
-    [[ $session == *'Division by zero'*'omarpn[home]> stack'*'X 1  55'*'Switched to session trial'*'Update default_session'*'Deleted session home'*'No previous session'* ]]
+    [[ $session == *'Division by zero'*'RPN[home]> stack'*'X 1  55'*'Switched to session trial'*'Update default_session'*'Deleted session home'*'No previous session'* ]]
     [[ ! -d $managed/failed && ! -d $managed/home ]]
     # An unexpected file must survive deletion attempts.
     printf 'keep' > "$managed/moved/other"
@@ -1760,18 +1760,18 @@ EOF
         NO_COLOR= OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'config:12: Invalid setting'*'config:13: Invalid setting'* ]]
     [[ $session == *$'  ⋮  1 more\r\nX 1  3\r\n'* ]]
-    [[ $session == *'omarpn[desk]>'*'Angle = RAD'*'Base = HEX'*'Word size (bits) = 8'* ]]
-    [[ $session == *$'X 1  3\r\nomarpn[desk]> stack\r\nY 2  2\r\nX 1  3'*'X 1  3.1416'* && $session != *$'\033['* ]]
+    [[ $session == *'RPN[desk]>'*'Angle = RAD'*'Base = HEX'*'Word size (bits) = 8'* ]]
+    [[ $session == *$'X 1  3\r\nRPN[desk]> stack\r\nY 2  2\r\nX 1  3'*'X 1  3.1416'* && $session != *$'\033['* ]]
     [[ $(cat "$XDG_STATE_HOME/omarpn-cli/sessions/desk/history") == $'pi\ndeg' ]]
     session=$(printf 'status\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI"' /dev/null)
     [[ $session == *'X 1  3.1416'*'Angle = DEG'* ]]
     session=$(printf '+\nstatus\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session other' /dev/null)
-    [[ $session == *'omarpn[other]>'*'Angle = RAD'* ]]
+    [[ $session == *'RPN[other]>'*'Angle = RAD'* ]]
     session=$(printf 'status\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh' /dev/null)
-    [[ $session == *'omarpn> status'*'Angle = RAD'*'Stack depth = 0'* ]]
+    [[ $session == *'RPN> status'*'Angle = RAD'*'Stack depth = 0'* ]]
     session=$(printf 'status\n/quit\n' |
         OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --fresh --no-config' /dev/null)
     [[ $session == *'Angle = DEG'*'Base = DEC'* && $session != *'Invalid setting'* ]]
@@ -1824,7 +1824,7 @@ EOF
     printf '+\n42\n/quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null >/dev/null
     printf '# initialize\n2 *\n9.80665 gravity sto\n' > "$startup"
     session=$(printf '/quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot' /dev/null)
-    [[ $session == *'X 1  84'*'omarpn[boot]>'* ]]
+    [[ $session == *'X 1  84'*'RPN[boot]>'* ]]
     session=$(printf 'vars\n/results\n/history\n/quit\n' | OMARPN_CLI="$cli" TERM=xterm timeout 5 script -qec '"$OMARPN_CLI" --session boot --no-startup' /dev/null)
     [[ $session == *'X 1  84'*'gravity = 9.80665'*'42  →  42'* && $session != *'2 *'* ]]
     printf 'clear\n77 gravity sto\n1 0 /\n' > "$startup"

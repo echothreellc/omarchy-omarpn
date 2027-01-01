@@ -139,8 +139,7 @@ struct Palette {
     QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh,
                       const QString &mode) const {
         if (format.isEmpty()) {
-            const QString label = mode == "RPN" ? "omarpn" : mode;
-            format = label + (session.isEmpty() ? ">" : "[{session}]>");
+            format = mode + (session.isEmpty() ? ">" : "[{session}]>");
         } else if (mode != "RPN" && !format.contains("{mode}")) {
             format.prepend(mode + " ");
         }

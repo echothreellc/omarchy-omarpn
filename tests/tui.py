@@ -1402,9 +1402,9 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     def cli_default(data):
         return cli_input(data, "--no-startup")
 
-    assert b"omarpn[scratch]>" in cli_default(b"/config unset default_session\n")
+    assert b"RPN[scratch]>" in cli_default(b"/config unset default_session\n")
     assert b"default_session" not in (state / "config").read_bytes()
-    assert b"omarpn>" in cli_default(b"")
+    assert b"RPN>" in cli_default(b"")
 
     with launch("--session", "vanished", "--no-config") as t:
         t.expect(b"OmaRPN")
