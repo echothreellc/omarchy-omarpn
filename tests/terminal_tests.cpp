@@ -83,6 +83,13 @@ int main(int argc, char **argv) try {
         Terminal::Config settings;
         Backend origin, destination;
         Terminal::Workspace writer(origin, settings, out, out, false);
+        CHECK(writer.modeLabel() == "RPN");
+        const auto initialModeState = origin.saveWithHistory();
+        writer.mode = Terminal::Workspace::Mode::Algebraic;
+        CHECK(writer.modeLabel() == "ALG");
+        writer.mode = Terminal::Workspace::Mode::Functional;
+        CHECK(writer.modeLabel() == "FUN RAD" && origin.saveWithHistory() == initialModeState);
+        writer.mode = Terminal::Workspace::Mode::Rpn;
         Terminal::Workspace reader(destination, settings, out, out, false);
         const auto table = root.filePath("my  table.csv");
         const auto object = root.filePath("named object");

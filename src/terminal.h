@@ -84,6 +84,9 @@ class Workspace {
 public:
     Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
               bool enableStartup, bool full = false);
+    enum class Mode { Rpn, Algebraic, Functional };
+    Mode mode = Mode::Rpn;
+    QString modeLabel() const;
     Config &preferences;
     const Config launch;
     Llm::Client llm;

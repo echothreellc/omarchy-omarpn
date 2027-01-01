@@ -330,6 +330,11 @@ Reply Workspace::idle(IdleKey key) {
     return reply;
 }
 
+QString Workspace::modeLabel() const {
+    if (mode == Mode::Functional) return "FUN RAD";
+    return mode == Mode::Algebraic ? "ALG" : "RPN";
+}
+
 Reply Workspace::submit(QString line) {
     Reply reply;
     line = line.trimmed();
