@@ -1,4 +1,5 @@
 #pragma once
+#include "notation.h"
 #include <QStringList>
 #include <functional>
 
@@ -18,5 +19,6 @@ char reviewKey(bool accept);
 bool confirmModel(const QString &prompt, bool *remember = nullptr);
 int readKey(bool blocking);
 bool readResponse(QString &text, int cursor, bool overwrite);
-bool read(const QByteArray &prompt, QString &line, bool continuing = false, bool *backspace = nullptr);
+bool read(const QByteArray &prompt, QString &line, bool continuing = false, bool *backspace = nullptr,
+          Terminal::Mode mode = Terminal::Mode::Rpn);
 }

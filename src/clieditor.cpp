@@ -37,6 +37,7 @@ struct Editor {
     EditLine *line = el_init("omarpn-cli", stdin, stdout, stderr);
     History *history = history_init();
     const Backend *engine = nullptr;
+    Terminal::Mode mode = Terminal::Mode::Rpn;
     bool fresh = false, continuing = false;
     QByteArray confirmation, providerConfirmation;
     bool highlight = false;
@@ -75,7 +76,7 @@ unsigned char backspaceKey(EditLine *el, int) {
 unsigned char completeWord(EditLine *el, int) {
     const auto *info = el_line(el);
     const auto left = QString::fromUtf8(info->buffer, info->cursor - info->buffer);
-    auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh);
+    auto [start, length, matches, files] = Terminal::completeInteractive(*editor().engine, left, editor().continuing, editor().fresh, editor().mode);
     const bool repeated = editor().pendingCompletion == left;
     editor().pendingCompletion.clear();
     if (matches.isEmpty()) return CC_REFRESH_BEEP;
@@ -115,7 +116,7 @@ QByteArray paint(const QString &line) {
         return line.left(line.indexOf('/')).toUtf8() + "\033[36m" + line.trimmed().toUtf8() + "\033[0m";
     QByteArray result;
     qsizetype offset = 0;
-    for (const auto &span : Terminal::classify(*editor().engine, line)) {
+    for (const auto &span : Terminal::classify(*editor().engine, line, editor().mode)) {
         result += line.mid(offset, span.start - offset).toUtf8();
         switch (span.role) {
         case Terminal::Role::Command: result += "\033[36m"; break;
@@ -557,7 +558,8 @@ bool CliEditor::readPrivate(QString &text, PrivatePrompt prompt, Preview preview
     return true;
 }
 
-bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, bool *backspace) {
+bool CliEditor::read(const QByteArray &prompt, QString &line, bool continuing, bool *backspace, Terminal::Mode mode) {
+    editor().mode = mode;
     auto &e = editor();
     e.backspace.reset();
     e.allowDrop = backspace && !continuing;

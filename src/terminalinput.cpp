@@ -7,13 +7,14 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session"};
+    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session", "/alg", "/rpn"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
 
 bool completionNeedsSpace(const QString &completed) {
     const auto line = completed.simplified();
+    if (line.endsWith('(') || line.endsWith('[')) return false;
     if (!line.startsWith('/')) return true; // Separate successive RPN tokens.
     if (!line.contains(' ')) return slashCommands(false).contains(line) && line != "/quit";
     const auto parent = line.section(' ', 0, -2);
@@ -104,7 +105,34 @@ static Completion runFiles(const Backend &engine, const QString &left, qsizetype
     return {start, prefix.size(), ranked(engine, matches, prefix), true};
 }
 
-Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
+static bool expressionInput(const QString &line, Mode mode) {
+    const auto text = line.trimmed();
+    if (mode == Mode::Rpn) return text.startsWith('\'') && text.count('\'') == 1;
+    return !text.startsWith('/') && !text.startsWith('!');
+}
+
+static QStringList expressionWords(const Backend &engine, Mode) {
+    QStringList words{"pi", "tau", "phi", "euler"};
+    for (const auto &name : Backend::algebraFunctions()) words << name + "(";
+    for (const auto &key : engine.variables(true).keys()) words << key;
+    return words;
+}
+
+Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession, Mode mode) {
+    if (expressionInput(left, mode)) {
+        static const QRegularExpression name("[a-zA-Z][a-zA-Z_0-9]*$");
+        const auto match = name.match(left);
+        if (!match.hasMatch()) return {left.size(), 0, {}};
+        if (mode == Mode::Rpn && match.capturedStart() == left.indexOf('\'') + 1) {
+            const auto quoted = complete(engine, left, continuing);
+            if (!quoted.candidates.isEmpty()) return quoted;
+        }
+        const auto prefix = match.captured();
+        QStringList choices;
+        for (const auto &word : expressionWords(engine, mode))
+            if (word.startsWith(prefix)) choices << word;
+        return {match.capturedStart(), prefix.size(), choices};
+    }
     if (!continuing) {
         const auto path = fileArgument(left);
         if (path >= 0) return runFiles(engine, left, path);
@@ -229,7 +257,23 @@ bool incomplete(const QString &line) {
     return depth > 0;
 }
 
-QList<Span> classify(const Backend &engine, const QString &line) {
+QList<Span> classify(const Backend &engine, const QString &line, Mode mode) {
+    if (expressionInput(line, mode)) {
+        static const QRegularExpression token(
+            R"([a-zA-Z][a-zA-Z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|\S)");
+        const auto words = expressionWords(engine, mode);
+        QList<Span> spans;
+        auto matches = token.globalMatch(line);
+        while (matches.hasNext()) {
+            const auto match = matches.next();
+            const auto word = match.captured();
+            const auto role = word.front().isDigit() || word.startsWith('.') ? Role::Number
+                : words.contains(word + "(") || QString("+-*/^(),'").contains(word) ? Role::Command
+                : words.contains(word) ? Role::Name : Role::Invalid;
+            spans.append({match.capturedStart(), word.size(), role});
+        }
+        return spans;
+    }
     static const QStringList commands = Backend::operations + Backend::controlWords +
         Backend::reports + Backend::variableActions + Backend::statisticsKeys +
         QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→"} +

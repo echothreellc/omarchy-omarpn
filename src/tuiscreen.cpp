@@ -470,7 +470,7 @@ void panel(const QStringList &lines, int top, bool border, int count = 7) {
 void indicators(const View &view, int row, int width) {
     // The longest fields are GRAD, DEC and 64 bit.
     const auto text = printable(QString(" %1  %2  %3 ")
-                                    .arg(view.angle, -4).arg(view.base, -3)
+                                    .arg(view.angle, -8).arg(view.base, -3)
                                     .arg(view.wordSize, 6));
     put(row, width - 2 - cells(text), text, cells(text), A_BOLD | COLOR_PAIR(3));
 }
@@ -978,8 +978,8 @@ static int tokenStyle(Terminal::Role role) {
     return A_NORMAL;
 }
 
-static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
-    const auto spans = Terminal::classify(engine, QString::fromStdWString(draft.text));
+static std::vector<int> draftStyles(const Draft &draft, const Backend &engine, Terminal::Mode mode = Terminal::Mode::Rpn) {
+    const auto spans = Terminal::classify(engine, QString::fromStdWString(draft.text), mode);
     std::vector<int> styles(draft.text.size(), A_NORMAL);
     // QString indexes UTF-16 units. The draft indexes Unicode characters,
     // and only the final drawing step counts terminal cells.
@@ -1519,7 +1519,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         // Only the fixed slash command is syntax. Never tokenize the private draft.
         styles.resize(draft.text.size(), A_NORMAL);
         std::fill_n(styles.begin(), std::min(draft.text.find(L' '), styles.size()), tokenStyle(Terminal::Role::Command));
-    } else if (highlightInput) styles = draftStyles(draft, engine);
+    } else if (highlightInput) styles = draftStyles(draft, engine, view.notation);
     drawDraft(draft, layout, top, height, styles);
     return finish();
 }

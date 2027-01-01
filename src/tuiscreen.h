@@ -1,4 +1,5 @@
 #pragma once
+#include "notation.h"
 
 #include "backend.h"
 #include "arraygrid.h"
@@ -71,6 +72,7 @@ struct View {
     Palette palette = NoPalette;
     bool submitPalette = false;
     int candidate = 0;
+    Terminal::Mode notation = Terminal::Mode::Rpn;
     QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
     QString reportTitle, reportScheme;

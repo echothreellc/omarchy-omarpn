@@ -16,7 +16,8 @@ void Workspace::refresh() {
     view.stack = engine.rows(full);
     view.frozen = engine.programDisplay().visibleLines();
     view.mask = engine.programDisplay().mask;
-    view.angle = engine.angleUnit();
+    view.notation = commands.mode;
+    view.angle = commands.modeLabel() + " " + engine.angleUnit();
     view.base = display.value("base").toString();
     view.wordSize = display.value("wordSize").toString() + " bit";
     view.memory = engine.memory(full);
@@ -65,7 +66,7 @@ QString Workspace::submission() {
     }
     const auto line = lines.join(' ').trimmed();
     if (!Terminal::isSlashCommand(line) && !line.startsWith('!') &&
-        (extend || Terminal::incomplete(line))) {
+        (extend || (commands.mode == Terminal::Mode::Rpn && Terminal::incomplete(line)))) {
         draft.edit({Key::Newline});
         return {};
     }
@@ -290,7 +291,7 @@ void Workspace::complete() {
     auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
     const auto palette = continuing ? View::NoPalette : argumentPalette(context, fresh);
-    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh);
+    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh, commands.mode);
     if (result.candidates.isEmpty()) {
         view.message = QObject::tr("No matches");
         return;

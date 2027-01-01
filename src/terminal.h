@@ -1,4 +1,5 @@
 #pragma once
+#include "notation.h"
 
 #include "clisessions.h"
 #include "clihelp.h"
@@ -84,7 +85,7 @@ class Workspace {
 public:
     Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
               bool enableStartup, bool full = false);
-    enum class Mode { Rpn, Algebraic, Functional };
+    using Mode = Terminal::Mode;
     Mode mode = Mode::Rpn;
     QString modeLabel() const;
     Config &preferences;

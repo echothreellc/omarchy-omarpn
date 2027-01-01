@@ -1475,7 +1475,10 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
-        t.send(b"7\r'2+3\r+\r\x0c")
+        t.send(b"/alg\rsqrt(81)\r\x0c")
+        t.expect(b"ALG")
+        t.expect(b"9")
+        t.send(b"/rpn\rdrop\r7\r'2+3\r+\r\x0c")
         t.expect(b"12")
         t.send(b"drop\r7\r'2+\r")
         t.expect(b"Invalid expression")

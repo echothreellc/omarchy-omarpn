@@ -8,6 +8,7 @@ namespace Terminal {
 // looks like a launch option belongs to the calculator.
 struct LaunchOptions {
     bool fresh = false, noConfig = false, noStartup = false, noColor = false, full = false;
+    bool algebraic = false;
     bool json = false, list = false, help = false;
     QString name, scriptPath;
     QStringList operands;
@@ -35,6 +36,7 @@ struct LaunchOptions {
             } else if (client == Tui) {
                 return QObject::tr("Invalid option") + ": " + arg;
             } else if (arg == "--json") json = true;
+            else if (arg == "--alg" && !algebraic) algebraic = true;
             else if (arg == "--list-sessions") list = true;
             else if (arg == "-f" || arg == "--file") {
                 const auto path = args.value(i + 1);
@@ -58,6 +60,8 @@ struct LaunchOptions {
                 operands.append(arg);
             }
         }
+        if (algebraic && (operands.size() != 1 || !scriptPath.isEmpty() || list || help || !name.isEmpty()))
+            return "omarpn-cli [--full | --json] --alg EXPR";
         if (client == Tui && !operands.isEmpty()) return QObject::tr("Invalid option") + ": " + operands.first();
         if (fresh && !name.isEmpty()) return QObject::tr("Invalid option") + ": --fresh | --session NAME";
         if (noConfig && noStartup) return QObject::tr("Invalid option") + ": --no-config | --no-startup";

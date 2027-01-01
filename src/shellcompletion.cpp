@@ -115,6 +115,7 @@ QList<Candidate> candidates(const Request &r) {
         {"--no-startup", Interactive, QObject::tr("Skip the startup script")},
         {"--no-color", Interactive, QObject::tr("Disable terminal colors")},
         {"--full", Interactive | Script | Expression, QObject::tr("Show stored precision")},
+        {"--alg", Expression, "sqrt(3^2+4^2)"},
         {"--json", Expression | Script | Listing, QObject::tr("Print a JSON snapshot")},
         {"--list-sessions", Listing, QObject::tr("List saved sessions")},
         {"--file", Script, QObject::tr("Run an RPN script")},

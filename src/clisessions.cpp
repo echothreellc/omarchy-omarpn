@@ -450,7 +450,15 @@ bool CliSessions::finish(const Ask &ask) {
     return true;
 }
 
-void CliSessions::remember(const QByteArray &command) {
+void CliSessions::remember(const QByteArray &command, const QString &mode) {
+    if (commands.limit > 0) {
+        if (commands.lines.size() == commands.limit && !commands.lines.isEmpty() &&
+            commands.lines.last() != command && commands.lines.count(commands.lines.first()) == 1)
+            commands.notation.remove(commands.lines.first());
+        if (commands.notation.contains(command) && commands.notation.value(command) != mode)
+            commands.notation[command].clear();
+        else if (!commands.lines.contains(command)) commands.notation.insert(command, mode);
+    }
     if (!commands.lines.isEmpty() && commands.lines.last() == command) return;
     commands.append(command);
     if (onAppend) onAppend(command);

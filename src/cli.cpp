@@ -275,11 +275,11 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
-                        QTextStream &output, bool &ask) {
+                        QTextStream &output, bool &ask, Terminal::Mode mode) {
     QStringList draft;
     while (true) {
         const bool continuing = !draft.isEmpty();
-        if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace)) return false;
+        if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace, mode)) return false;
         if (!continuing && line.isEmpty()) return true;
         if (!continuing && CliEditor::isQuestion(line)) {
             ask = true;
@@ -308,7 +308,7 @@ static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt
         draft.append(line);
         if (extend) continue;
         line = draft.join(' ').trimmed();
-        if (!Terminal::incomplete(line)) return true;
+        if (mode != Terminal::Mode::Rpn || !Terminal::incomplete(line)) return true;
     }
 }
 
@@ -408,6 +408,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
            "omarpn-cli [--full | --json] (--file | -f) PATH [--] [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
+           "omarpn-cli [--full | --json] --alg 'sqrt(3^2+4^2)'\n"
            "omarpn-cli [--full | --json] [--] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
@@ -435,6 +436,7 @@ int main(int argc, char **argv) {
     QTextStream input(stdin), output(stdout), errors(stderr);
     auto raw = app.arguments().mid(1);
     if (raw.value(0) == "--keys") {
+        if (raw.contains("--alg") && (!raw.contains("--") || raw.indexOf("--alg") < raw.indexOf("--"))) return 1;
         raw.removeOne("--");
         return keySession(engine, raw.mid(1), input, output);
     }
@@ -652,6 +654,11 @@ int main(int argc, char **argv) {
             }
         }
         if (!handle(Terminal::runScript(engine, scriptPath))) return 1;
+    } else if (options.algebraic) {
+        Terminal::Evaluation result;
+        result.token = args.first();
+        result.error = engine.expression(result.token);
+        if (!handle(result)) return 1;
     } else if (!args.isEmpty()) {
         if (!handle(Terminal::evaluate(engine, args.join(' ')))) return 1;
     } else if (!interactive) {
@@ -716,10 +723,12 @@ int main(int argc, char **argv) {
         QString line;
         while (true) {
             output.flush();
-            const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh);
+            const auto prompt = workspace.mode == Terminal::Mode::Rpn
+                ? colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh)
+                : colors.styledPrompt(workspace.modeLabel().toUtf8() + ">");
             bool backspace = false;
             bool ask = false;
-            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask)) break;
+            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask, workspace.mode)) break;
             if (ask) {
                 if (line.trimmed().startsWith("/llm")) {
                     workspace.submit(line);

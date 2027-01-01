@@ -7,6 +7,20 @@
 With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
 
+## Entry modes
+
+Use `/alg` for algebraic input. Enter `sqrt(3^2+4^2)` to push 5, then
+`/rpn` and `2 *` to get 10. Use explicit multiplication. Each expression
+pushes one result in a single undo step. Bare `/` still divides stack
+operands. Return to RPN for programs and stack commands.
+
+The mode stays with the running terminal across session switches. History
+recall uses the visible mode. Review expansions from another or unknown
+mode before execution. Raw history files contain no mode markers.
+
+For one expression run `omarpn-cli --alg 'sqrt(3^2+4^2)'`. Add `--json` for
+a snapshot. Scripts, pipes and unflagged arguments still use RPN.
+
 Run `omarpn-cli --version` or `omarpn-cli -v` to print the executable name
 and version on one line and exit without reading input or opening a session.
 Either flag takes precedence anywhere before the first standalone `--`.

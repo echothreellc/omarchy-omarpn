@@ -12,6 +12,7 @@ struct History {
     int limit;
     quint64 first = 1;
     QList<QByteArray> lines;
+    QMap<QByteArray, QString> notation; // In memory only. Loaded history has unknown notation.
 
     QByteArray lookup(const QByteArray &query) const;
     void append(const QByteArray &command);
@@ -45,7 +46,7 @@ public:
     bool persist();
     QString importSession(const QString &name, const QByteArray &data, const QList<QByteArray> &lines);
     bool finish(const Ask &ask);
-    void remember(const QByteArray &command);
+    void remember(const QByteArray &command, const QString &mode = {});
     // True when the caller should display the newly loaded stack.
     bool manage(const QString &arguments, const Startup &startup);
     const QString &name() const { return active; }

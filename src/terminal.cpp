@@ -310,7 +310,7 @@ Workspace::StoryStatus Workspace::acceptStory(quint64 id) {
     case Restricted::Acceptance::Accepted: break;
     }
     engine.recordResult(reviewed->expression);
-    sessions.remember(reviewed->expression.toUtf8());
+    sessions.remember(reviewed->expression.toUtf8(), "RPN");
     return sessions.persist() ? StoryStatus::Accepted : StoryStatus::SaveFailed;
 }
 
@@ -350,10 +350,16 @@ Reply Workspace::submit(QString line) {
         const auto match = commands.lookup(line.mid(1).toUtf8());
         if (match.isEmpty()) return fail(line + ": " + QObject::tr("History entry not found"));
         line = QString::fromUtf8(match);
+        if (commands.notation.value(match) != modeLabel() &&
+            (!confirm || !confirm(modeLabel() + " > " + line))) return reply;
         if (onExpansion) onExpansion(line);
     }
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
+    if (line == "/alg" || line == "/rpn") {
+        mode = line == "/alg" ? Mode::Algebraic : Mode::Rpn;
+        return reply;
+    }
     if (line == "/quit") {
         llm.clearInspection();
         reply.action = Action::Quit;
@@ -442,7 +448,7 @@ Reply Workspace::submit(QString line) {
         reply.historyStart = qMax(0, int(commands.lines.size()) - count);
         reply.action = Action::History;
     } else {
-        sessions.remember(line.toUtf8());
+        sessions.remember(line.toUtf8(), modeLabel());
         if (command == "/help") {
             reply.action = Action::Help;
             reply.topic = argument;
@@ -461,12 +467,13 @@ Reply Workspace::submit(QString line) {
             // HP 48 paired ticks still construct an object. Only the interactive
             // prompt treats an unmatched leading tick as direct entry.
             const bool direct = line.startsWith('\'') && line.count('\'') == 1;
-            if (direct) {
+            const bool tick = mode == Mode::Rpn && direct;
+            if (tick || (mode != Mode::Rpn && line != "/")) {
                 Backend::SourceRange at{};
                 auto &result = reply.evaluation;
-                result.error = engine.expression(line.mid(1), &at);
+                result.error = engine.expression(line.mid(int(tick)), &at);
                 if (result.ok()) engine.recordResult(line);
-                else result.token = line.mid(at.start + 1, at.end - at.start);
+                else result.token = line.mid(at.start + int(tick), at.end - at.start);
             } else reply.evaluation = evaluate(engine, line, true);
             reply.action = Action::Display;
         }

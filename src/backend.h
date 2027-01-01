@@ -59,6 +59,7 @@ public:
     static const QStringList fitModels, statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
     static const QStringList inputFlags;
     struct SourceRange { qsizetype start, end; };
+    static QStringList algebraFunctions();
     QString expression(const QString &source, SourceRange *at = nullptr);
     static QStringList tokenize(const QString &line, bool groupLists = true,
                                 QList<SourceRange> *ranges = nullptr);

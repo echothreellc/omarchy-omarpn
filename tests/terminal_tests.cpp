@@ -405,7 +405,9 @@ int main(int argc, char **argv) try {
         CHECK(prompt.sessions.open("review"));
         CHECK(calc.results(true).first().expression == "1 3 /");
         CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1 3 /"});
-        CHECK(prompt.submit("!!").evaluation.ok());
+        bool reviewed = false;
+        prompt.confirm = [&](const QString &text) { return reviewed = text.contains("1 3 /"); };
+        CHECK(prompt.submit("!!").evaluation.ok() && reviewed);
         CHECK(calc.rows(true).size() == 2 && calc.rows(true).first() == calc.rows(true).last());
         const auto id = prompt.beginStory();
         prompt.reviewStory(id, {"42"});
@@ -928,6 +930,13 @@ int main(int argc, char **argv) try {
         CHECK(!session.submit("'2+").evaluation.ok());
         CHECK(session.submit("'3+4' eval").evaluation.ok() && b.rows().last() == "7");
         CHECK(!Terminal::evaluate(b, "'2+3").ok());
+        const auto beforeSwitch = b.saveWithHistory();
+        CHECK(session.submit("/alg").evaluation.ok() && session.modeLabel() == "ALG");
+        CHECK(b.saveWithHistory() == beforeSwitch);
+        CHECK(session.submit("sqrt(3^2+4^2)").evaluation.ok() && b.rows().last() == "5");
+        CHECK(!session.submit("3 4 +").evaluation.ok());
+        CHECK(session.submit("/rpn").evaluation.ok() && session.modeLabel() == "RPN");
+        CHECK(session.submit("-").evaluation.ok() && b.rows().last() == "2");
     }
     CHECK(!Terminal::incomplete("'2+3"));
     CHECK(!Terminal::incomplete("3 'rate"));

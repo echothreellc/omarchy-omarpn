@@ -293,6 +293,8 @@ inline CommandHelp commandHelp(const QString &topic) {
         {"regs", {"regs", "42 stoA regs", QObject::tr("Show registers A–F.")}},
         {"status", {"status", "deg status", QObject::tr("Show modes, precision, stack depth, observation count and fit model.")}},
         {"vars", {"vars", "5 radius sto vars → radius = 5", QObject::tr("Show named variables.")}},
+        {"/alg", {"/alg", "sqrt(3^2+4^2) → 5"}},
+        {"/rpn", {"/rpn", "3 2 ^ 4 2 ^ + sqrt → 5"}},
         {"/help", {"/help [command | topic]", "/help percent.discount"}},
         {"/results", {"/results [N | text]", "/results sqrt", QObject::tr("List recent results or search expressions.")}},
         {"result", {"N result → x", "2 result", QObject::tr("Push saved result N without repeating the calculation.")}},
