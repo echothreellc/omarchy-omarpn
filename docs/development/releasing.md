@@ -6,8 +6,46 @@
 [packaging overview](DEVELOPMENT.md#packaging-and-releases).
 
 Run each block from the repository root in the same Bash session. Stop at
-any failed check. See the [v0.9.0 retrospective](releases/v0.9.0.md) for
+any failed check. See the [v0.10.0 retrospective](releases/v0.10.0.md) for
 timings, evidence and recovery examples.
+
+## Phase 0 — Release readiness review
+
+Start here when the planned work is complete, before changing the version
+or opening the release PR. Record the findings with the release scope in
+the [roadmap](../../ROADMAP.md) or link to a review there. Include the
+revision reviewed, the previous release used for comparison and the
+platforms actually tested.
+
+- [ ] **1. Freeze scope.** State the headline improvement, what ships, what
+  stays deferred and how to tell whether the release meets its goals.
+  Record any agreed scope changes and repeat the affected checks.
+- [ ] **2. Walk through the user experience.** Try the main tasks in each
+  affected interface, first with a clean profile and then with saved work.
+  Check discoverability, error recovery, cancellation and restart behavior.
+- [ ] **3. Audit consistency.** Compare commands, defaults, shortcuts, help,
+  completion and manual examples with the running clients. Check CLI flags,
+  machine output and MCP discovery where applicable. Explain intentional
+  differences between interfaces.
+- [ ] **4. Verify upgrade compatibility.** Use the previous published release
+  in an isolated profile to create representative sessions and exports.
+  Keep an untouched backup. Reopen copies in the new build, check saved
+  values and history, and run existing scripts. Document migration steps,
+  breaking changes and any limits on returning to the previous version.
+- [ ] **5. Review the previous retrospective.** Revisit unresolved failures,
+  retries and missing platform checks. Confirm which fixes are still in
+  place and carry outstanding work into the roadmap or the relevant phase.
+- [ ] **6. Review visuals.** Compare the [screenshots](../screenshots/) with
+  the running applications. Replay examples and check themes, labels,
+  layout and alt text. Refresh stale captures and flag anything that needs
+  the final version number for confirmation in Phase A.
+- [ ] **7. Decide whether to proceed.** Record **ready for Phase A** or
+  **blocked**, along with the evidence, accepted limitations and pending
+  checks. Resolve blockers and repeat affected checks before proceeding.
+  Distinguish untested platforms from verified ones.
+
+A ready decision covers preparation only. Phase A still checks the versioned
+candidate, and Phase B still requires full local and native CI qualification.
 
 ## Phase A — Prepare release metadata
 
@@ -102,6 +140,12 @@ gh pr list --base main --head "$branch"
   coverage. Confirm `llm-conversation-cli` and `llm-conversation-tui` run in
   test, coverage and sanitizer jobs. Only package jobs intentionally omit
   the extension. Investigate unexpected skips before signing off.
+  Check `build/coverage/coverage.txt` for 100% line coverage in `backend.cpp`,
+  `decimal.cpp`, `program.cpp`, `algebra.cpp`, `restricted.cpp` and `keypad.cpp`.
+  Keep atomic GCC profile updates enabled. Record the extended run of
+  100,000 numerical comparisons with seed 4829107. If the HTTP shutdown
+  timeout or sanitizer redirect failure recurs, retain the failing logs,
+  record concurrency and investigate before retrying.
   Verify that native CI runs the installed TUI tests on x86-64 and ARM64.
   Check that Bash, Zsh and Fish complete both installed clients on both architectures.
   Check F1, F7, F8, F11, terminal resizing and shell restoration
@@ -195,7 +239,7 @@ gh pr checks "$branch" --watch
   revision. Inspect actual test failures before retrying. Record the attempt
   number, macOS version and installed dependency versions.
 - [ ] Complete [hands-on terminal acceptance](../proposals/CROSS_PLATFORM.md#develop-on-omarchy-and-build-on-macos)
-  in Terminal.app on Apple silicon for v0.9.2. Record clipboard and SSH behavior, resize,
+  in Terminal.app on Apple silicon for the candidate. Record clipboard and SSH behavior, resize,
   translated text, intercepted shortcuts and restoration after cancellation.
 
 ## Phase C — Merge, publish and verify
@@ -337,6 +381,11 @@ omarpn-cli --version
 omarpn-tui --version
 ```
 
+- [ ] Verify the [installed MCP server with Codex](../proposals/CROSS_PLATFORM.md#native-mcp-for-codex)
+  on Apple silicon. Exercise stdio, a private Unix socket and authenticated
+  loopback HTTP. Compare discovery with the [public tool contract](../manual/mcp.md#public-tool-contract).
+  Confirm an exact fraction, recovery from invalid input and clean shutdown.
+  Record the formula version and results separately from harness checks.
 - [ ] Record the installation evidence and supported macOS and terminal
   versions. On the first release, replace the pending notice in the tap
   README with the verified installation command.
@@ -345,7 +394,7 @@ omarpn-tui --version
 
 - [ ] Once publication and verification are complete, write
   `docs/development/releases/<tag>.md` on the next development branch.
-  Use the [v0.9.0 retrospective](releases/v0.9.0.md) as a model. Leave the
+  Use the [v0.10.0 retrospective](releases/v0.10.0.md) as a model. Leave the
   published tag and assets unchanged.
 - [ ] Link the PR, merge commit, release and workflow attempts. Record
   [CI timings](DEVELOPMENT.md#ci-timing-and-retries), including time to

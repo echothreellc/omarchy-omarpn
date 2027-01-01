@@ -54,8 +54,8 @@ return to the prompt. Keep it a frontend action so existing RPN programs
 and variable names retain their meaning. The following syntax is illustrative.
 
 ```text
-omarpn> [[1 65][2 70][3 75][4 85][5 90]] stosig linfit
-omarpn> :plot
+RPN> [[1 65][2 70][3 75][4 85][5 90]] stosig linfit
+RPN> :plot
 Y2 vs X1    LINFIT    y = 57.5 + 6.5x
 90 |                   .o
 85 |               o...

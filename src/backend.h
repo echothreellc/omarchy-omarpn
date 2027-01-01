@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include "notation.h"
 #include <optional>
 #include <functional>
 #include <QRegularExpression>
@@ -38,9 +39,10 @@ public:
     struct InputOptions {
         int cursor = -1; // Unicode character offset, -1 for end of line
         bool overwrite = false;
-        bool algebraic = false;
+        QString notation; // Empty for an ordinary HP string prompt.
         bool alpha = false;
         bool verify = false;
+        bool object = false;
         bool retry = false;
     };
     using ProgramPrompt = std::function<bool(const QString &, QString *, const InputOptions &)>;
@@ -59,6 +61,11 @@ public:
     static const QStringList fitModels, statisticsKeys, operations, variableActions, reports, controlWords, comparisons;
     static const QStringList inputFlags;
     struct SourceRange { qsizetype start, end; };
+    enum class Syntax { Algebraic, Functional };
+    static QStringList algebraFunctions(Syntax syntax = Syntax::Algebraic);
+    // Syntax only. The receiving profile must validate every generated token.
+    static QStringList expressionTokens(const QString &source, Syntax syntax = Syntax::Algebraic);
+    QString expression(const QString &source, SourceRange *at = nullptr, Syntax syntax = Syntax::Algebraic);
     static QStringList tokenize(const QString &line, bool groupLists = true,
                                 QList<SourceRange> *ranges = nullptr);
     static QString variableName(QString token);
@@ -114,8 +121,9 @@ public:
     struct ResultRow {
         quint64 number;
         QString expression, value;
+        std::optional<EntryMode> mode;
     };
-    void recordResult(const QString &expression);
+    void recordResult(const QString &expression, std::optional<EntryMode> mode = {});
     bool hasResults() const { return !savedResults.isEmpty(); }
     void clearResults();
     bool deleteResult(quint64 number);
@@ -161,7 +169,7 @@ private:
     static constexpr int listLimit = 10000;
     class Value {
         // Session tags have their own numbering, including retired encodings.
-        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Vector, Matrix, Complex, InputFlag };
+        enum class Kind { Missing, Real, Word, String, Algebraic, Program, List, Vector, Matrix, Complex, InputFlag, Functional };
         Kind kind = Kind::Missing;
         Value(Kind kind, const QString &text) : kind(kind), text(text) {}
 
@@ -170,6 +178,8 @@ private:
         static Value real(const QString &text) { return Value(Kind::Real, text); }
         static Value word(const QString &text) { return Value(Kind::Word, text); }
         static Value string(const QString &text) { return Value(Kind::String, text); }
+        static Value functional(const QString &text) { return Value(Kind::Functional, text); }
+        bool isFunctional() const { return kind == Kind::Functional; }
         static Value algebraic(const QString &text) { return Value(Kind::Algebraic, text); }
         static Value program(const QString &text) { return Value(Kind::Program, text); }
         static Value inputFlag(const QString &text) { return Value(Kind::InputFlag, text); }
@@ -189,6 +199,8 @@ private:
         void appendLines(QList<Value> &parts, bool byColumn) const;
         static Value assemble(const QList<Value> &parts, bool byColumn);
         bool prepareCell();
+        bool complexArray() const { return isArray() && !items.isEmpty() && items.first().isComplex(); }
+        void promoteCells();
         Value statisticsMatrix() const;
         int arrayCells() const {
             if (isArray()) return items.size();
@@ -225,6 +237,8 @@ private:
         bool isString() const { return kind == Kind::String; }
         bool isProgram() const { return kind == Kind::Program; }
         QString suffix() const { return unit.isEmpty() ? QString() : "_" + unit; }
+        QString im() const { return isComplex() ? imaginary : "0"; }
+        QStringList coordinates() const { return {magnitude(), im()}; }
         QString magnitude() const { return fraction.contains("π") ? text : operand(); }
         bool exact() const { return !fraction.isEmpty() && !fraction.startsWith("≈"); }
         QString operand() const { return exact() ? fraction : text; }
@@ -234,9 +248,9 @@ private:
         friend QDataStream &operator<<(QDataStream &out, const Value &v) {
             Q_ASSERT(!v.isMissing());
             if (v.isArray()) {
-                out << QString("[") << quint8(v.isMatrix() ? 15 : 14)
+                out << QString("[") << quint8((v.isMatrix() ? 15 : 14) + (v.complexArray() ? 2 : 0))
                     << quint32(v.columns) << quint32(v.items.size());
-                for (const auto &cell : v.items) out << cell.text << cell.fraction;
+                for (const auto &cell : v.items) out << cell.text << (cell.isComplex() ? cell.imaginary : cell.fraction);
                 return out;
             }
             if (v.isList()) {
@@ -245,6 +259,7 @@ private:
                 return out;
             }
             if (v.isComplex()) return out << v.text << quint8(13) << v.imaginary;
+            if (v.isFunctional()) return out << v.text << quint8(18);
             if (v.isInputFlag()) return out << v.text << quint8(12);
             if (v.isString()) return out << v.text << quint8(10);
             if (v.isAlgebraic()) return out << v.text << quint8(9);
@@ -264,21 +279,21 @@ private:
             quint8 type = 0;
             QString text;
             in >> text >> type;
-            if ((type == 14 || type == 15) && text == "[") {
+            if ((type >= 14 && type <= 17) && text == "[") {
                 quint32 columns = 0, count = 0;
                 in >> columns >> count;
                 if (!columns || !count || count > arrayLimit || count > quint32(budget) ||
-                    count % columns || (type == 14 && count != columns)) {
+                    count % columns || (type % 2 == 0 && count != columns)) {
                     in.setStatus(QDataStream::ReadCorruptData);
                     return in;
                 }
                 budget -= int(count);
-                v = array(type == 15);
+                v = array(type % 2 != 0);
                 v.columns = int(columns);
                 for (quint32 i = 0; i < count && in.status() == QDataStream::Ok; ++i) {
                     auto cell = real({});
                     in >> cell.text >> cell.fraction;
-                    v.items.append(cell);
+                    v.items.append(type >= 16 ? complex(cell.text, cell.fraction) : cell);
                 }
                 return in;
             }
@@ -302,7 +317,8 @@ private:
             if (type == 13) {
                 v = complex(text, {});
                 in >> v.imaginary;
-            } else if (type == 12) v = inputFlag(text);
+            } else if (type == 18) v = functional(text);
+            else if (type == 12) v = inputFlag(text);
             else if (type == 10) v = string(text);
             else if (type == 9 || type == 7) {
                 if (type == 7) {
@@ -370,6 +386,7 @@ private:
         quint64 number;
         QString expression;
         Value value;
+        std::optional<EntryMode> mode;
     };
     QList<SavedResult> savedResults;
     quint64 nextResult = 1;
@@ -398,7 +415,7 @@ private:
     QString execute(const QString &key, const QString &payload,
                     std::optional<StackAction> indexed = {}, int level = 0,
                     const DefinitionEdit *edit = nullptr, const Value *imported = nullptr,
-                    const Value *accepted = nullptr);
+                    const Value *accepted = nullptr, bool expressionResult = false);
     QString applyDefinition(const DefinitionEdit &edit);
     QString applyLevel(StackAction action, int level);
     static constexpr int instructionLimit = 10000;
@@ -416,13 +433,17 @@ private:
     class Algebra;
     static bool validAlgebraic(const QString &source, SourceRange *at = nullptr);
     QString evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity = -1,
-                              const QList<QMap<QString, Value>> &scopes = {}, const QString &name = {});
+                              const QList<QMap<QString, Value>> &scopes = {}, const QString &name = {},
+                              const Algebra *compiled = nullptr, SourceRange *at = nullptr);
     static bool validString(const QString &text);
     static bool validProgram(const QString &source, int *at = nullptr);
     QStringList programTokens(const QString &source, QList<SourceRange> *positions) const;
     QString runProgram(const QString &source, int depth, int &remaining, const QString &name = {});
     QString waitCommand(bool poll, int &remaining);
-    bool validInput(const QString &reply) const;
+    bool validInput(const QString &reply, const QString &notation) const;
+    bool inputObject(const QString &reply, const QString &notation, Value &result) const;
+    static bool validFunctional(const QString &source);
+    static bool validInputExpression(const QString &reply, Syntax syntax);
     static bool inputOptions(const Value &list, QString &answer, InputOptions &options);
     QString promptCommand(bool input, int &remaining);
     QString displayCommand(const QString &key, int depth);

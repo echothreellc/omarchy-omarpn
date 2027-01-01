@@ -254,7 +254,11 @@ QJsonObject vectors(const QJsonArray &tokens, const std::atomic_bool &stop, QDea
     QStringList y, x;
     if (!row(tokens[0], limit, y)) return failure("INVALID_TOKEN", "Invalid vector or length.", 0);
     if (stop.load() || deadline.hasExpired()) return timeoutResult();
-    if (key == "abs") return real(Decimal::vectorNorm(y).value);
+    if (key == "abs") {
+        const auto norm = Decimal::vectorNorm(y);
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        return real(norm.value);
+    }
     if (!row(tokens[1], limit, x)) return failure("INVALID_TOKEN", "Invalid vector or length.", 1);
     if (x.size() != y.size()) return failure("SHAPE_MISMATCH", "Expected equal lengths.", 2);
     if (key == "dot") return real(Decimal::dotProduct(y, x).decimal);
@@ -276,6 +280,257 @@ TypedTool vectorTool() {
 }
 
 using Matrix = QList<QStringList>;
+
+// Array coordinates stay paired in the order used by the exact decimal kernels.
+const QString componentPattern = R"(^[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?$)";
+constexpr int componentLength = 72;
+
+QJsonObject complexCellSchema() {
+    const QJsonObject part{{"type", "string"}, {"pattern", componentPattern}, {"maxLength", componentLength}};
+    return {{"oneOf", QJsonArray{part, objectSchema({{"real", part}, {"imaginary", part}})}}};
+}
+
+QJsonObject pairSchema(bool scalar = false) {
+    const QJsonObject text{{"type", "string"}};
+    QJsonObject fields{{"real", text}, {"imaginary", text}};
+    if (scalar) fields.insert("type", QJsonObject{{"const", "complex"}});
+    return objectSchema(fields);
+}
+
+bool component(const QJsonValue &input, QStringList &out) {
+    static const QRegularExpression syntax(componentPattern.chopped(1) + "\\z");
+    const QString token = input.toString();
+    if (token.size() > componentLength || !syntax.match(token).hasMatch()) return false;
+    const auto lower = token.toLower();
+    if (qAbs(lower.section('e', 1).toInt()) > 128) return false;
+    auto digits = lower.section('e', 0, 0);
+    digits.remove('.').remove('+').remove('-');
+    while (digits.startsWith('0')) digits.remove(0, 1);
+    if (digits.size() > 64) return false;
+    const auto parsed = Decimal::parse(lower);
+    if (parsed.error != Decimal::Error::None || qAbs(parsed.value.section('e', 1).toInt()) > 128)
+        return false;
+    out.append(parsed.value);
+    return true;
+}
+
+bool complexRow(const QJsonValue &input, int limit, QStringList &out) {
+    const auto cells = input.toArray();
+    if (cells.isEmpty() || cells.size() > limit) return false;
+    for (const auto cell : cells) {
+        if (cell.isString()) {
+            if (!component(cell, out)) return false;
+            out.append("0");
+        } else {
+            const auto parts = cell.toObject();
+            if (parts.size() != 2 || !component(parts["real"], out) ||
+                !component(parts["imaginary"], out)) return false;
+        }
+    }
+    return true;
+}
+
+// A returned array must still fit the component grammar when reused.
+bool reusable(const Decimal::ComplexResult &z) {
+    return z.error == Decimal::Error::None && qAbs(z.real.section('e', 1).toInt()) <= 128
+        && qAbs(z.imaginary.section('e', 1).toInt()) <= 128;
+}
+
+QJsonObject coordinates(const Decimal::ComplexResult &z) {
+    return {{"real", z.real}, {"imaginary", z.imaginary}};
+}
+
+QJsonObject scalarPair(const Decimal::ComplexResult &z) {
+    if (!reusable(z)) return failure("MAGNITUDE_LIMIT", "Complex result out of range.");
+    auto pair = coordinates(z);
+    pair.insert("type", "complex");
+    return success(pair);
+}
+
+QJsonObject complexVectors(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const auto invalid = instruction(tokens, {"abs","conj"}, {"+","-","dot","cross"});
+    if (!invalid.isEmpty()) return invalid;
+    const auto key = tokens.last().toString();
+    QStringList y, x;
+    const int limit = key == "dot" ? 1024 : 256;
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (!complexRow(tokens[0], limit, y)) return failure("INVALID_TOKEN", "Invalid complex vector.", 0);
+    if (tokens.size() == 3 && !complexRow(tokens[1], limit, x))
+        return failure("INVALID_TOKEN", "Invalid complex vector.", 1);
+    if ((!x.isEmpty() && x.size() != y.size()) || (key == "cross" && y.size() != 6))
+        return failure("SHAPE_MISMATCH", "Equal lengths required. CROSS needs length 3.", 2);
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (key == "abs") {
+        const auto norm = Decimal::vectorNorm(y);
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        return real(norm.value);
+    }
+    if (key == "dot") {
+        const auto z = Decimal::complexDot(y, x);
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        return scalarPair(z);
+    }
+    QJsonArray values;
+    for (int i = 0; i < y.size(); i += 2) {
+        if (stop.load() || deadline.hasExpired()) return timeoutResult();
+        Decimal::ComplexResult z;
+        if (key == "cross") {
+            const int j = (i + 2) % 6, k = (i + 4) % 6;
+            z = Decimal::complexDot({y[j], y[j+1], y[k], y[k+1]}, {x[k], x[k+1], x[j], x[j+1]}, true);
+        } else {
+            const auto &rhs = x.isEmpty() ? y : x;
+            z = Decimal::complexArithmetic(key, y[i], y[i+1], rhs[i], rhs[i+1]);
+        }
+        if (!reusable(z)) return failure("MAGNITUDE_LIMIT", "Component out of range.");
+        values.append(coordinates(z));
+    }
+    return success({{"type","complex_vector"},{"value",values}});
+}
+
+TypedTool complexVectorTool() {
+    const QJsonArray v{"3", QJsonObject{{"real","0"},{"imaginary","4"}}};
+    const auto result = objectSchema({{"type", QJsonObject{{"const","complex_vector"}}},
+                                      {"value", arraySchema(pairSchema(), 256)}});
+    return tool("calculate_complex_vector",
+        "Real strings or {real,imaginary} string pairs. 64 significant digits, exponent ±128. "
+        "One operation. Length 1–256, dot up to 1024. Equal lengths. Dot is bilinear.", 3,
+        arraySchema(complexCellSchema(),1024), {{"oneOf",QJsonArray{realSchema(),pairSchema(true),result}}},
+        {operation("abs","Euclidean norm","vector","real",{v,"abs"}),
+         operation("conj","Conjugate","vector","complex_vector",{v,"conj"}),
+         operation("dot","Dot without conjugation","left right","complex",{v,v,"dot"}),
+         operation("cross","3D cross product","left right","complex_vector",
+                   {QJsonArray{"1","0","0"},QJsonArray{"0","1","0"},"cross"}),
+         operation("+","Vector addition","left right","complex_vector",{v,v,"+"}),
+         operation("-","Vector subtraction","left right","complex_vector",{v,v,"-"})}, complexVectors);
+}
+
+struct ComplexGrid {
+    int rows = 0, columns = 0;
+    QStringList data;
+
+    bool read(const QJsonValue &input) {
+        const auto lines = input.toArray();
+        rows = lines.size();
+        if (!rows || rows > 16) return false;
+        columns = lines.first().toArray().size();
+        for (const auto line : lines)
+            if (line.toArray().size() != columns || !complexRow(line, 16, data)) return false;
+        return true;
+    }
+
+    int offset(int i, int j) const { return 2 * (i * columns + j); }
+};
+
+QJsonObject matrixPairs(const QList<Decimal::ComplexResult> &values, int columns) {
+    QJsonArray rows, row;
+    for (const auto &z : values) {
+        if (!reusable(z)) return failure("MAGNITUDE_LIMIT", "Component out of range.");
+        row.append(coordinates(z));
+        if (row.size() == columns) {
+            rows.append(row);
+            row = {};
+        }
+    }
+    return success({{"type","complex_matrix"},{"value",rows}});
+}
+
+// Limit the entire real block (2m x 2n) before entering exact elimination.
+// A solve accepts a single column b followed by the coefficient matrix A.
+QJsonObject complexSolve(const QString &key, const ComplexGrid &y, const ComplexGrid &x,
+                         const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const bool solve = key == "/" || key == "lsq";
+    const auto &a = solve ? x : y;
+    const int op = solve ? 2 : 1;
+    if (key != "lsq" && a.rows != a.columns)
+        return failure("SHAPE_MISMATCH", "Expected a square coefficient matrix.", op);
+    if (solve && (y.columns != 1 || y.rows != a.rows))
+        return failure("SHAPE_MISMATCH", "Supply a matching right-hand column before A.", op);
+    const int order = qMax(a.rows, a.columns);
+    if (order > 4)
+        return failure("WORK_LIMIT", "Complex elimination allows up to 4 rows and columns.", op);
+    // Clearing decimal scales in the rational projection can grow each
+    // column. Charge both sides, including the right-hand column.
+    for (const auto *grid : {&y, &x}) {
+        for (const auto &part : grid->data) {
+            const int exponent = qAbs(part.section('e', 1).toInt());
+            if (order * (64 + exponent) > 320)
+                return failure("WORK_LIMIT", "Reduce the matrix dimensions or exponent range.", op);
+        }
+    }
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    const auto values = Decimal::complexSystem(key, a.data, a.columns, solve ? y.data : QStringList{});
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (values.isEmpty()) return failure("SINGULAR_MATRIX", "Singular coefficient matrix.", op);
+    if (key == "det") return scalarPair(values.first());
+    return matrixPairs(values, solve ? 1 : a.columns);
+}
+
+QJsonObject complexMatrices(const QJsonArray &tokens, const std::atomic_bool &stop, QDeadlineTimer deadline) {
+    const auto invalid = instruction(tokens, {"conj","trn","det","inv"}, {"+","-","*","/","lsq"});
+    if (!invalid.isEmpty()) return invalid;
+    const auto key = tokens.last().toString();
+    ComplexGrid y, x;
+    if (stop.load() || deadline.hasExpired()) return timeoutResult();
+    if (!y.read(tokens[0])) return failure("INVALID_TOKEN", "Expected rectangular complex matrix up to 16x16.", 0);
+    if (tokens.size() == 3 && !x.read(tokens[1]))
+        return failure("INVALID_TOKEN", "Expected rectangular complex matrix up to 16x16.", 1);
+    if (key == "det" || key == "inv" || key == "/" || key == "lsq")
+        return complexSolve(key, y, x, stop, deadline);
+    const bool product = key == "*", transpose = key == "trn";
+    if (product && y.columns != x.rows)
+        return failure("SHAPE_MISMATCH", "Left columns must equal right rows.", 2);
+    if (!product && x.rows && (x.rows != y.rows || x.columns != y.columns))
+        return failure("SHAPE_MISMATCH", "Expected equal shapes.", 2);
+    const int rows = transpose ? y.columns : y.rows;
+    const int columns = transpose ? y.rows : product ? x.columns : y.columns;
+    QList<Decimal::ComplexResult> result;
+    for (int i = 0; i < rows; ++i) {
+        const auto left = product ? y.data.mid(y.offset(i, 0), 2*y.columns) : QStringList{};
+        for (int j = 0; j < columns; ++j) {
+            if (stop.load() || deadline.hasExpired()) return timeoutResult();
+            if (product) {
+                QStringList right;
+                for (int k = 0; k < x.rows; ++k) {
+                    const int at = x.offset(k, j);
+                    right << x.data[at] << x.data[at+1];
+                }
+                result.append(Decimal::complexDot(left, right));
+            } else {
+                const int at = transpose ? y.offset(j, i) : y.offset(i, j);
+                const auto &b = x.rows ? x.data : y.data;
+                result.append(Decimal::complexArithmetic(transpose ? "conj" : key,
+                    y.data[at], y.data[at+1], b[at], b[at+1]));
+            }
+        }
+    }
+    return matrixPairs(result, columns);
+}
+
+TypedTool complexMatrixTool() {
+    const QJsonArray a{QJsonArray{QJsonObject{{"real","1"},{"imaginary","2"}}, "3"}};
+    const auto output = objectSchema({{"type", QJsonObject{{"const","complex_matrix"}}},
+                                      {"value", arraySchema(arraySchema(pairSchema(),16),16)}});
+    const QJsonArray square{QJsonArray{QJsonObject{{"real","1"},{"imaginary","1"}}, "2"},
+                            QJsonArray{"3",QJsonObject{{"real","4"},{"imaginary","-1"}}}};
+    const QJsonArray b{QJsonArray{QJsonObject{{"real","5"},{"imaginary","1"}}},
+                       QJsonArray{QJsonObject{{"real","11"},{"imaginary","-2"}}}};
+    return tool("calculate_complex_matrix",
+        "Rectangular 1–16 rows and columns. Real strings or {real,imaginary} string pairs. "
+        "64 significant digits, exponent ±128. One operation. TRN takes the adjoint. "
+        "Det, inv, / and lsq up to 4x4. Solve with b column then A. "
+        "Elimination: max dimension × (64 + max absolute stored exponent) ≤320.", 3,
+        arraySchema(arraySchema(complexCellSchema(),16),16), {{"oneOf", QJsonArray{pairSchema(true),output}}},
+        {operation("conj","Conjugate entries","matrix","complex_matrix",{a,"conj"}),
+         operation("trn","Conjugate transpose","matrix","complex_matrix",{a,"trn"}),
+         operation("+","Equal shape addition","left right","complex_matrix",{a,a,"+"}),
+         operation("-","Equal shape subtraction","left right","complex_matrix",{a,a,"-"}),
+         operation("*","Matrix product","left right","complex_matrix",
+                   {a,QJsonArray{QJsonArray{"1"},QJsonArray{"2"}},"*"}),
+         operation("det","Square determinant","matrix","complex",{square,"det"}),
+         operation("inv","Square inverse","matrix","complex_matrix",{square,"inv"}),
+         operation("/","Square solve A x = b","b A","complex_matrix",{b,square,"/"}),
+         operation("lsq","Minimum-norm least squares","b A","complex_matrix",{b,square,"lsq"})}, complexMatrices);
+}
 
 TypedTool complexTool() {
     const auto literal = objectSchema({{"real", numberSchema()}, {"imaginary", numberSchema()}});
@@ -470,7 +725,9 @@ TypedTool matrixTool() {
 }
 
 const QList<TypedTool> &typedTools() {
-    static const QList<TypedTool> tools{quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool()};
+    static const QList<TypedTool> tools{
+        quantityTool(), exactTool(), vectorTool(), matrixTool(), complexTool(), statisticsTool(),
+        complexVectorTool(), complexMatrixTool()};
     return tools;
 }
 }

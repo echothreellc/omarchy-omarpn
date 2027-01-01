@@ -1,4 +1,5 @@
 #pragma once
+#include "notation.h"
 
 #include "clisessions.h"
 #include "clihelp.h"
@@ -44,7 +45,7 @@ struct Evaluation {
 };
 
 // Batch evaluation never touches interactive history or session files.
-Evaluation evaluate(Backend &engine, const QString &line, bool record = false);
+Evaluation evaluate(Backend &engine, const QString &line, bool record = false, Mode sourceMode = Mode::Rpn);
 struct TestRun {
     QString error;
     QStringList stack, display;
@@ -84,6 +85,10 @@ class Workspace {
 public:
     Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
               bool enableStartup, bool full = false);
+    using Mode = Terminal::Mode;
+    Mode mode = Mode::Rpn;
+    QString modeLabel() const;
+    Mode historyMode(int index, Mode fallback) const;
     Config &preferences;
     const Config launch;
     Llm::Client llm;
@@ -127,7 +132,7 @@ public:
     StoryStatus acceptStory(quint64 id);
     void discardStory();
     Reply idle(IdleKey key);
-    Reply submit(QString line);
+    Reply submit(QString line, std::optional<Mode> recalled = {});
 
 private:
     bool configure(const QString &args, QTextStream &output, QTextStream &errors);

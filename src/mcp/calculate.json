@@ -1,5 +1,5 @@
 {
-  "name": "calculate",
+  "name": "calculate_rpn",
   "description": "Evaluate decimal arithmetic on an empty RPN stack. Supply signed decimal strings without exponents (up to 64 digits) and +, -, *, /, sqrt, ^ (y raised to x, |x| <= 4096), square, root, ln, log, logx, exp, ten, abs, neg, inv, fact, pi, euler, sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, asinh, acosh, atanh, comb, perm. See list_operations for domains. Set angleUnit explicitly for trigonometry. Operands precede operators, numerator first for division. For example [\"3\",\"4\",\"+\"] gives 7. Maximum depth 100, one real result, 2000 ms budget. Work limit 4096 (1 per literal or basic arithmetic, 2 per sqrt, 8 otherwise). Storage is limited to 64 significant digits, which does not guarantee accuracy after cancellation. significantDigits changes only the rounded display. No persistent effects.",
   "annotations": {"readOnlyHint": true, "openWorldHint": false},
   "inputSchema": {

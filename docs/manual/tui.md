@@ -6,6 +6,17 @@ Run `omarpn-tui` in a terminal at least 40 columns wide and 10 rows high.
 For a trial with an empty stack, no saved settings and no startup script, run
 `omarpn-tui --fresh --no-config`. For batch input, use [omarpn-cli](cli.md).
 
+Enter `/mode` to see the current mode and available choices. Search for `mode`
+in F1 Help to compare examples. At an empty prompt, press Ctrl+O, type `mode`,
+select a command with ↑ or ↓ and press Enter to switch. The Actions menu hides
+mode changes while you edit a draft, including one recalled from history.
+Use `/mode alg` to enter `sqrt(3^2+4^2)` and `/mode rpn` to resume stack commands.
+Use `/mode fun` for case-sensitive calls such as `Sin[Pi/2]` in radians.
+The status line shows the [entry mode](cli.md#entry-modes).
+Use `/config set entry_mode fun` to [start in FUN](sessions.md#startup-configuration)
+on future TUI and CLI launches. To override that preference once, run
+`omarpn-tui --mode alg` (or choose `rpn` or `fun`).
+
 The upper-right corner shows the version when space permits. Run
 `omarpn-tui --version` or `omarpn-tui -v` to check it without starting the TUI.
 Either flag works anywhere before `--`. The TUI accepts no positional arguments.
@@ -94,7 +105,7 @@ to disable syntax colors alone, or use `--no-color` for monochrome output.
 
 Up and Down move between display rows, then recall commands at the edges. Ctrl+P and Ctrl+N browse history from any row.
 
-An unmatched single quote no longer continues a draft automatically.
+At the RPN prompt, `'2+3` pushes 5 while `'2+3'` pushes a formula.
 Use Shift+Enter to insert a newline before closing the quote. If your
 terminal sends plain Enter
 for both keys, use **Ctrl+O → Insert newline**. Bracketed paste keeps
@@ -303,9 +314,12 @@ original draft and cursor.
 
 At 15 rows or taller, a stored-value preview follows the selection.
 In the inspector, press **Space** to switch between the list and the
-selected value's type, displayed text and stored literal. Use Up, Down
-or the page keys to scroll long values. Stored words include bits hidden
-by the current word size.
+selected value's type, displayed text and stored literal. For expressions,
+the type shows how `eval` handles angles. ALG uses the session angle
+setting and FUN always uses radians. See the [mode comparison](cli.md#entry-modes).
+
+Use Up, Down or the page keys to scroll long values. Stored words include
+bits hidden by the current word size.
 
 For matrices and vectors, **Space** opens a read-only grid. Move with
 the arrows and scroll long cell details with Page Up or Page Down.
@@ -351,11 +365,31 @@ Ctrl+R searches history as you type. Repeat Ctrl+R for older matches,
 or use Up and Down. Enter loads a match for review. Press Enter again
 to submit. Esc or Ctrl+G restores the original draft and cursor.
 
-**Alt+H** opens numbered command history. Search and press Enter to edit.
-**Alt+R** browses stored results. Tab switches between the two lists.
-In Results, Enter recalls the original value and Space inspects it.
-Ctrl+Y copies the value and Alt+Y copies its expression. Press → to
-load the expression into the editor for review before running it again.
+**Alt+H** opens command history and **Alt+R** opens saved results.
+Tab switches between them. Type to filter, use ↑ and ↓ to move, or press
+Home for the newest match and End for the oldest. Esc returns to your draft.
+
+| Key | History | Results |
+| --- | --- | --- |
+| Enter | Load the command for editing | Push the saved value |
+| → | Edit the command | Edit the expression |
+| Space | Add a space to the filter | Inspect the saved value |
+| Ctrl+Y | Copy the command | Copy the stored value |
+| Alt+Y | Copy the command | Copy the expression |
+
+Copying leaves the draft untouched. The copied text excludes entry numbers
+and mode labels. If the clipboard is unavailable, select the text in the
+terminal and press Esc to return to the browser.
+
+Ctrl+R and Alt+H show the saved mode beside each history match. Editing a
+command or result expression uses its original mode for one draft. Submit
+or cancel to return to your previous mode. Older entries without a recorded
+mode use the current one. Calculations use the current settings, variables
+and stack. See [History and autosave](cli.md#history-and-autosave).
+
+For example, if you calculated `sqrt(side)` in ALG when `side` was 25
+and later changed it to 81, Enter still recalls 5. Press → followed by
+Enter to recalculate and get 9.
 
 Open `stack`, `regs`, `vars`, `status`, `/results` or `/history` and
 scroll with arrows or Page Up and Page Down. Esc returns to the prompt.

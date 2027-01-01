@@ -8,7 +8,23 @@ ApplicationWindow {
     id: win
     readonly property int designWidth: 320
     readonly property int designHeight: 440
-    property var floatingWindow: null
+    readonly property bool mobile: Qt.platform.os === "ios"
+    property rect displayFold: Qt.rect(0, 0, 0, 0)
+    property point headerCornerInsets: Qt.point(0, 0)
+    property rect headerWindowControls: Qt.rect(0, 0, 0, 0)
+    readonly property bool verticalFold: displayFold.height > displayFold.width
+    readonly property point foldOrigin: contentItem.mapFromItem(null, displayFold.x, displayFold.y)
+    readonly property real foldStart: verticalFold ? foldOrigin.x : foldOrigin.y
+    readonly property real foldEnd: foldStart + (verticalFold ? displayFold.width : displayFold.height)
+    // A window fully contained on one side of the hinge uses the compact layout.
+    readonly property bool splitAtFold: (displayFold.width > 0 || displayFold.height > 0)
+        && foldStart > 0 && foldEnd < (verticalFold ? contentItem.width : contentItem.height)
+    readonly property bool singleScreenPhone: mobile && !splitAtFold
+        && Math.min(Screen.width, Screen.height) < 600
+    readonly property bool phonePortrait: singleScreenPhone && contentItem.height > contentItem.width
+    readonly property bool mobileLandscape: mobile && !splitAtFold && contentItem.width > contentItem.height
+    readonly property int phoneStackLevels: 10
+    property var windowActions: null
     property size restoredSize: Qt.size(0, 0)
     readonly property int defaultWidth: Math.round(designWidth * 1.3)
     readonly property int startupWidth: restoredSize.width || defaultWidth
@@ -16,11 +32,17 @@ ApplicationWindow {
     readonly property real stackRowHeight: 18.5
     readonly property int defaultHeight: Math.round((designHeight + 2 * stackRowHeight) * 1.3)
     readonly property int startupHeight: restoredSize.height || defaultHeight
-    width: startupWidth
-    height: startupHeight
+    width: mobile ? Screen.width : startupWidth
+    height: mobile ? Screen.height : startupHeight
 
     // Keep compact keys legible. Extra height in narrow tiles goes to the stack.
-    readonly property real uiScale: Math.max(1, Math.min(width / designWidth, height / designHeight))
+    readonly property real uiScale: splitAtFold
+        ? Math.max(0.7, Math.min(
+            (verticalFold ? Math.min(foldStart, contentItem.width - foldEnd) : contentItem.width) / designWidth,
+            (verticalFold ? contentItem.height : contentItem.height - foldEnd) / 320))
+        : mobileLandscape ? Math.min(contentItem.width / (2 * designWidth), contentItem.height / 320)
+        : mobile ? Math.max(0.7, Math.min(contentItem.width / designWidth, contentItem.height / designHeight))
+        : Math.max(1, Math.min(width / designWidth, height / designHeight))
     function scaled(pixels: real): int {
         return Math.round(pixels * uiScale)
     }
@@ -28,8 +50,8 @@ ApplicationWindow {
 
     // Let Hyprland see a fixed-size utility at map time, then allow resizing.
     property bool initialSize: Qt.platform.pluginName.startsWith("wayland")
-    minimumWidth: initialSize ? startupWidth : 292
-    minimumHeight: initialSize ? startupHeight : designHeight
+    minimumWidth: mobile ? 0 : initialSize ? startupWidth : 292
+    minimumHeight: mobile ? 0 : initialSize ? startupHeight : designHeight
     maximumWidth: initialSize ? startupWidth : 16777215
     maximumHeight: initialSize ? startupHeight : 16777215
     onFrameSwapped: if (initialSize) initialSize = false
@@ -64,7 +86,8 @@ ApplicationWindow {
     readonly property bool light: theme.light
     readonly property color panel: theme.background
     readonly property color ink: theme.foreground
-    readonly property color accent: theme.accent
+    readonly property color accent: theme.accentText
+    readonly property color accentFill: theme.accent
     readonly property color accentInk: theme.accentForeground
     readonly property color displaySurface: Qt.tint(panel, Qt.alpha(ink, light ? 0.055 : 0.04))
     readonly property real keyRadius: scaled(5)
@@ -202,18 +225,18 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: openHelp.enabled; onActivated: help.open() }
     Shortcut {
         sequence: "Ctrl+0"
-        enabled: win.idle
+        enabled: win.idle && !win.mobile
         autoRepeat: false
         onActivated: {
-            if (win.floatingWindow) {
-                win.floatingWindow.resetSize(win.defaultWidth, win.defaultHeight)
+            if (win.windowActions) {
+                win.windowActions.resetSize(win.defaultWidth, win.defaultHeight)
             } else if (win.visibility === Window.Windowed) {
                 win.width = win.defaultWidth
                 win.height = win.defaultHeight
             }
         }
     }
-    Shortcut { sequence: "Ctrl+Q"; enabled: !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; enabled: !win.mobile && !settings.editingDraft && !help.visible; onActivated: Qt.quit() }
     readonly property var bindings: ({
         "Return":"enter","Enter":"enter","Space":"space","Left":"left","Right":"right","Esc":"cancel","Ctrl+G":"cancel","F2":"second","F3":"base","F4":"angles","Backspace":"back","Delete":"drop",
         "Ctrl+1":"base","Ctrl+2":"and","Ctrl+3":"or","Ctrl+4":"xor","Ctrl+5":"shl","Ctrl+6":"shr",
@@ -297,7 +320,8 @@ ApplicationWindow {
         spacing: registers ? 0 : win.scaled(3)
         Layout.preferredHeight: win.scaled(legends ? 42 : large ? 33 : 24)
         Layout.minimumHeight: Layout.preferredHeight
-        Layout.maximumHeight: Layout.preferredHeight
+        Layout.maximumHeight: Layout.fillHeight ? -1 : Layout.preferredHeight
+        Layout.fillHeight: win.splitAtFold || win.mobileLandscape || win.phonePortrait
         Repeater {
             model: row.commands.length
             delegate: AbstractButton {
@@ -397,7 +421,7 @@ ApplicationWindow {
                     id: face
                     opacity: key.shifted ? 0.78 : 1
                     readonly property color pigment: key.arrow ? key.tint
-                        : key.op || key.hovered || row.registers ? win.accent : win.ink
+                        : key.op || key.hovered || row.registers ? win.accentFill : win.ink
                     readonly property real strength: key.hovered ? 0.24 : key.op ? 0.19
                         : key.arrow ? 0.13 : row.registers ? 0.08
                         : row.large && key.index > 0 ? 0.14 : 0.07
@@ -408,7 +432,7 @@ ApplicationWindow {
                     bottomRightRadius: topRightRadius
                     y: key.topPadding
                     height: key.height - key.topPadding
-                    color: key.selected ? key.tint : key.primary ? win.accent
+                    color: key.selected ? key.tint : key.primary ? win.accentFill
                         : Qt.tint(win.panel, Qt.alpha(pigment, strength))
                     Rectangle {
                         visible: row.registers && key.index > 0
@@ -501,7 +525,7 @@ ApplicationWindow {
         padding: win.scaled(4)
         background: Rectangle {
             readonly property bool highlighted: menuKey.hovered || menuKey.down || menuKey.operation
-            color: Qt.tint(win.panel, Qt.alpha(highlighted ? win.accent : win.ink,
+            color: Qt.tint(win.panel, Qt.alpha(highlighted ? win.accentFill : win.ink,
                             menuKey.down ? 0.35 : menuKey.hovered ? 0.24 : menuKey.operation ? 0.19 : 0.07))
             border.color: menuKey.visualFocus ? win.accent : "transparent"
             radius: win.keyRadius
@@ -536,31 +560,56 @@ ApplicationWindow {
         }
         background: Rectangle {
             radius: win.scaled(4)
-            color: Qt.alpha(win.accent, modeButton.down || modeButton.hovered ? 0.26 : 0.14)
+            color: Qt.alpha(win.accentFill, modeButton.down || modeButton.hovered ? 0.26 : 0.14)
         }
     }
 
-    ColumnLayout {
-        id: keypad
-        focus: true
-        // Shortcuts fold letter case. Use the typed character to distinguish
-        // binary/decimal suffixes from hexadecimal B and D.
-        Keys.onPressed: event => {
-            if (prompt.visible || !win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
-                return
-            const ch = event.text
-            if (!/^[0-9a-fA-Foh]$/.test(ch)) return
-            win.run("word" + ch)
-            event.accepted = true
-        }
+    Item {
+        id: calculatorFrame
+        readonly property real inset: win.scaled(8)
         anchors.centerIn: parent
         // Limit horizontal stretch on ultrawide displays.
-        width: Math.min(win.scaled(640), parent.width - 2 * win.scaled(8))
-        height: parent.height - 2 * win.scaled(8)
+        width: win.splitAtFold || win.mobileLandscape ? parent.width - 2 * inset
+            : Math.min(win.scaled(640), parent.width - 2 * inset)
+        height: parent.height - 2 * inset
+    }
+    ColumnLayout {
+        id: stackPanel
+        objectName: "stackPanel"
+        readonly property real phoneStackHeight: modeBar.implicitHeight + 2 * spacing
+            + 2 * win.scaled(5) + win.phoneStackLevels * stack.minimumRowHeight
+        x: calculatorFrame.x
+        y: calculatorFrame.y
+        width: win.splitAtFold && win.verticalFold ? win.foldStart - 2 * calculatorFrame.inset
+            : win.mobileLandscape ? (calculatorFrame.width - calculatorFrame.inset) / 2
+            : calculatorFrame.width
+        height: win.splitAtFold
+            ? (win.verticalFold ? calculatorFrame.height : win.foldStart - 2 * calculatorFrame.inset)
+            : win.mobileLandscape ? calculatorFrame.height : keypad.y - y - spacing
         spacing: win.scaled(2)
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
         RowLayout {
+            id: modeBar
+            readonly property rect windowControls: win.headerWindowControls
+            readonly property bool besideWindowControls: windowControls.width > 0
+                && windowControls.x < stackPanel.x + stackPanel.width
+            readonly property bool controlsOnRight: windowControls.x > win.contentItem.width / 2
+            readonly property real controlsRight: windowControls.x + windowControls.width
+            readonly property real controlsBottom: windowControls.y + windowControls.height
+            readonly property real controlGap: Math.max(6, controlsOnRight
+                ? windowControls.x - (win.contentItem.width - win.headerCornerInsets.y)
+                : win.headerCornerInsets.x - controlsRight)
+            readonly property real leftInset: besideWindowControls && !controlsOnRight
+                ? controlsRight + controlGap : win.headerCornerInsets.x
+            readonly property real rightInset: besideWindowControls && controlsOnRight
+                ? win.contentItem.width - windowControls.x + controlGap : win.headerCornerInsets.y
+            readonly property real leftMargin: Math.max(0, leftInset - stackPanel.x)
+            readonly property real rightMargin: Math.max(0, rightInset - (win.contentItem.width - stackPanel.x - stackPanel.width))
+            Layout.leftMargin: win.rightToLeft ? rightMargin : leftMargin
+            Layout.rightMargin: win.rightToLeft ? leftMargin : rightMargin
+            Layout.topMargin: besideWindowControls
+                ? windowControls.y + windowControls.height / 2 - stackPanel.y - implicitHeight / 2 : 0
             spacing: win.scaled(2)
             Item {
                 id: stackIcon
@@ -586,8 +635,8 @@ ApplicationWindow {
                 objectName: "stackDepth"
                 text: win.screenData.depth
                 font.family: stack.typeface
-                font.pixelSize: stack.labelSize
-                font.letterSpacing: stack.tracking
+                font.pixelSize: win.scaled(12)
+                font.letterSpacing: 0.5 * win.uiScale
                 horizontalAlignment: Text.AlignHCenter
                 Layout.preferredWidth: Math.ceil(depthMetrics.advanceWidth)
                 TextMetrics {
@@ -691,6 +740,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: win.scaled(80)
+            Layout.topMargin: modeBar.besideWindowControls ? Math.max(0, modeBar.controlsBottom + modeBar.controlGap
+                - stackPanel.y - modeBar.Layout.topMargin - modeBar.implicitHeight - stackPanel.spacing) : 0
             radius: win.keyRadius
             color: win.displaySurface
             // Observe the whole display without taking vertical flicks from the list.
@@ -757,8 +808,14 @@ ApplicationWindow {
             }
             ListView {
                 id: stack
-                readonly property int labelSize: win.scaled(12)
-                readonly property real tracking: 0.5 * win.uiScale
+                readonly property real rowScale: win.uiScale
+                    * (win.splitAtFold && win.verticalFold ? 2 : win.singleScreenPhone ? 1.10 : 1)
+                readonly property real minimumRowHeight: win.stackRowHeight * rowScale
+                function rowPixels(pixels: real): int {
+                    return Math.round(pixels * rowScale)
+                }
+                readonly property int labelSize: rowPixels(12)
+                readonly property real tracking: 0.5 * rowScale
                 readonly property string typeface: ["iA Writer Mono S", "Liberation Mono"].find(
                     family => Qt.fontFamilies().includes(family)) || "monospace"
                 anchors.fill: parent
@@ -768,7 +825,9 @@ ApplicationWindow {
                 objectName: "stack"
                 anchors.bottomMargin: win.scaled(5) + prompt.height
                 readonly property real availableHeight: parent.height - 2 * win.scaled(5) - prompt.height
-                readonly property int capacity: Math.max(prompt.visible ? 1 : 2, Math.floor(availableHeight / (win.stackRowHeight * win.uiScale)))
+                readonly property int capacity: Math.max(prompt.visible ? 1 : 2,
+                    Math.min(win.singleScreenPhone ? win.phoneStackLevels : Infinity,
+                             Math.floor(availableHeight / minimumRowHeight)))
                 readonly property real rowHeight: availableHeight / capacity
                 readonly property int lines: capacity - (stackStatus.visible ? 1 : 0)
                 readonly property var topMatrix: win.screenData.matrixRows[win.screenData.rows.length - 1]
@@ -846,7 +905,7 @@ ApplicationWindow {
                     clip: true
                     verticalAlignment: Text.AlignVCenter
                     font.family: stack.typeface
-                    font.pixelSize: win.scaled(17)
+                    font.pixelSize: stack.rowPixels(17)
                     font.letterSpacing: stack.tracking
                     fontSizeMode: Text.HorizontalFit
                     color: win.ink
@@ -874,7 +933,7 @@ ApplicationWindow {
                     readonly property int lineCount: index === 0 ? stack.topLines : 1
                     height: stack.rowHeight * lineCount
                     radius: win.scaled(3)
-                    color: index === 0 ? Qt.alpha(win.accent, 0.14 + stack.resultGlow)
+                    color: index === 0 ? Qt.alpha(win.accentFill, 0.14 + stack.resultGlow)
                          : index % 2 === 0 ? Qt.alpha(win.ink, 0.055) : "transparent"
                     RowLayout {
                         anchors.fill: parent
@@ -887,17 +946,17 @@ ApplicationWindow {
                             Layout.preferredHeight: stack.rowHeight
                             readonly property int number: level.index + (win.screenData.editing ? 0 : 1)
                             text: level.entering ? "›" : number === 1 ? "X 1" : number === 2 ? "Y 2" : String(number)
-                            Layout.minimumWidth: win.scaled(28)
-                            Layout.preferredWidth: win.scaled(28)
-                            rightPadding: win.scaled(3)
+                            Layout.minimumWidth: stack.rowPixels(28)
+                            Layout.preferredWidth: stack.rowPixels(28)
+                            rightPadding: stack.rowPixels(3)
                             horizontalAlignment: Text.AlignRight
-                            font.pixelSize: level.entering ? win.scaled(16) : stack.labelSize
+                            font.pixelSize: level.entering ? stack.rowPixels(16) : stack.labelSize
                             color: level.index || win.light ? win.ink : win.accent
                             opacity: level.index ? 0.65 : 1
                         }
                         Rectangle {
                             Layout.fillHeight: true
-                            Layout.preferredWidth: win.scaled(level.index ? 1 : 3)
+                            Layout.preferredWidth: stack.rowPixels(level.index ? 1 : 3)
                             color: level.index ? Qt.alpha(win.ink, 0.14) : win.accent
                         }
                         StackText {
@@ -914,7 +973,7 @@ ApplicationWindow {
                             readonly property int rowIndex: win.screenData.rows.length - 1 - level.index
                             readonly property var variants: win.screenData.complexRows[rowIndex]
                             readonly property var matrix: win.screenData.matrixRows[rowIndex]
-                            font.pixelSize: matrix ? win.scaled(15) : win.scaled(17)
+                            font.pixelSize: stack.rowPixels(matrix ? 15 : 17)
                             fontSizeMode: matrix ? Text.FixedSize : Text.HorizontalFit
                             lineHeightMode: matrix ? Text.FixedHeight : Text.ProportionalHeight
                             lineHeight: matrix ? stack.rowHeight : 1
@@ -927,7 +986,7 @@ ApplicationWindow {
                                 font.family: stack.typeface
                                 font.bold: stackValue.font.bold
                                 font.letterSpacing: stack.tracking
-                                font.pixelSize: win.scaled(13)
+                                font.pixelSize: stack.rowPixels(13)
                             }
                             // Keep columns aligned and omit whole cells whenever
                             // possible. Only a single oversized value needs eliding.
@@ -967,6 +1026,32 @@ ApplicationWindow {
                 }
             }
         }
+    }
+    ColumnLayout {
+        id: keypad
+        objectName: "keypadPanel"
+        focus: true
+        // Shortcuts fold letter case. Use the typed character to distinguish
+        // binary/decimal suffixes from hexadecimal B and D.
+        Keys.onPressed: event => {
+            if (prompt.visible || !win.typingWord || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+                return
+            const ch = event.text
+            if (!/^[0-9a-fA-Foh]$/.test(ch)) return
+            win.run("word" + ch)
+            event.accepted = true
+        }
+        readonly property real paneTop: win.splitAtFold && !win.verticalFold
+            ? win.foldEnd + calculatorFrame.inset : calculatorFrame.y
+        readonly property real paneHeight: calculatorFrame.y + calculatorFrame.height - paneTop
+        x: win.splitAtFold && win.verticalFold ? win.foldEnd + calculatorFrame.inset
+            : win.mobileLandscape ? stackPanel.x + stackPanel.width + calculatorFrame.inset : calculatorFrame.x
+        y: win.splitAtFold || win.mobileLandscape ? paneTop : paneTop + paneHeight - height
+        width: calculatorFrame.x + calculatorFrame.width - x
+        height: win.splitAtFold || win.mobileLandscape ? paneHeight : win.phonePortrait
+            ? Math.max(implicitHeight, Math.min(implicitHeight + win.scaled(48), paneHeight - stackPanel.phoneStackHeight))
+            : implicitHeight
+        spacing: win.scaled(2)
         PadRow {
             keys: "A B C D E F"
             topRow: true
@@ -983,11 +1068,12 @@ ApplicationWindow {
     Popup {
         id: settings
         objectName: "settings"
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(win.scaled(370), win.width - win.scaled(16))
+        parent: win.mobile ? win.contentItem : Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(win.scaled(370), parent.width - win.scaled(16))
         height: Math.min(win.scaled(page === "writer" ? 660 : page === "complex" ? 380 : editingPair ? 410 : page ? 490 : 420),
-                         win.height - win.scaled(16),
-                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.levelActions ? 202 : inspector.values.literal ? 156 : 110) : win.height)
+                         parent.height - win.scaled(16),
+                         inspecting && !inspector.values.cells ? inspectionFields.implicitHeight + win.scaled(inspector.levelActions ? 202 : inspector.values.literal ? 156 : 110) : parent.height)
         modal: true
         focus: true
         padding: win.scaled(12)

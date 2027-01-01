@@ -20,7 +20,7 @@ if [[ "$destination" != /* ]]; then
 fi
 if [[ -e "$app" || -L "$app" ]]; then
     if [[ -L "$app" ]] ||
-        [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null) != com.echothreellc.omarpn ]]; then
+        [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist" 2>/dev/null) != com.echothree.omarpn ]]; then
         echo "A different app already exists at $app." >&2
         exit 1
     fi

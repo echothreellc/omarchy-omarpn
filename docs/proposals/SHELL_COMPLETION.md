@@ -113,7 +113,7 @@ Version 1 uses the following private protocol.
    This avoids mixing byte, character and Qt string offsets.
 3. Return UTF-8 records on standard output, one per line, with three
    tab-separated fields for kind, insertion and description. Candidate kinds
-   are `option`, `session`, `command`, `topic` and `unit`. Insertions are
+   are `option`, `mode`, `session`, `command`, `topic` and `unit`. Insertions are
    complete unquoted replacement words. Descriptions are optional plain text.
    Reject control characters in insertions and flatten description whitespace.
 4. A single `script-path` or `path` record with empty remaining fields asks

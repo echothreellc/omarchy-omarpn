@@ -1,4 +1,5 @@
 #include "tuipanel.h"
+#include <algorithm>
 #include "decimal.h"
 #include "matrixmenu.h"
 #include "tuiworkspace.h"
@@ -437,9 +438,7 @@ void Workspace::openPanel(const QString &name) {
     p.title = QObject::tr("History") + QString(" [%1]").arg(history.lines.size());
     if (name == "Alt+R") {
         const auto rows = engine.results(true);
-        p.title = QObject::tr("Results") + QString(" [%1]  ·  Tab  ").arg(rows.size()) + QObject::tr("History");
-        p.status = QObject::tr("Space  Inspect") + "   → " + QObject::tr("Enter  Review") +
-                   "   Ctrl+Y " + QObject::tr("Copy") + "   Alt+Y " + QObject::tr("Expression");
+        p.title = QObject::tr("Results") + QString(" [%1]").arg(rows.size());
         for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
             const auto number = QString::number(it->number);
             p.choices.append({number, it->expression + "  →  " + it->value, "result", number});
@@ -448,11 +447,9 @@ void Workspace::openPanel(const QString &name) {
         p.updatePreview(engine);
         return;
     }
-    p.title += "  ·  Tab  " + QObject::tr("Results");
-    p.status = QObject::tr("Enter  Review");
     for (int i = history.lines.size() - 1; i >= 0; --i) {
         const auto text = QString::fromUtf8(history.lines.at(i));
-        p.choices.append({QString::number(history.first + i), text, "edit", text});
+        p.choices.append({QString::number(history.first + i), history.label(i), "edit", text});
     }
     p.filterChoices();
     p.updatePreview(engine);
@@ -555,36 +552,52 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         sessionInput(event, screen, output, messages);
         return;
     }
-    if ((p.id == "Alt+H" || p.id == "Alt+R") && key == Key::Tab) {
+    if (p.isBrowser() && key == Key::Tab) {
         openPanel(p.id == "Alt+H" ? "Alt+R" : "Alt+H");
         return;
     }
-    if (p.id == "Alt+R" && !p.matches.isEmpty() &&
-        (key == Key::Right || key == Key::Yank || key == Key::CopyExpression ||
-         (key == Key::Text && event.character == ' '))) {
+    const bool editHistory = p.id == "Alt+H" && key == Key::Enter;
+    const bool inspectResult = p.id == "Alt+R" && key == Key::Text && event.character == ' ';
+    if (p.isBrowser() && !p.matches.isEmpty() &&
+        (editHistory || inspectResult || key == Key::Right || key == Key::Yank || key == Key::CopyExpression)) {
         const auto number = p.current().key.toULongLong();
-        const auto rows = engine.results(true);
-        if (rows.isEmpty() || number < rows.first().number || number > rows.last().number) return;
-        const auto expression = rows.at(number - rows.first().number).expression;
-        if (key == Key::Right) {
+        QString expression;
+        std::optional<Terminal::Mode> mode;
+        if (p.id == "Alt+H") {
+            const int index = int(number - commands.sessions.history().first);
+            expression = p.current().payload;
+            mode = commands.historyMode(index, commands.mode);
+        } else {
+            const auto rows = engine.results(true);
+            const auto row = std::find_if(rows.cbegin(), rows.cend(),
+                                          [number](const auto &item) { return item.number == number; });
+            if (row == rows.cend()) return;
+            expression = row->expression;
+            mode = row->mode;
+        }
+        if (editHistory || key == Key::Right) {
             draft.replace(0, draft.text.size(), expression.toStdWString());
+            draft.recalled = mode;
             historyIndex = -1;
             view.review = true;
             p = {};
             return;
         }
-        const auto fields = engine.inspectResult(number);
-        if (fields.isEmpty()) return;
-        const auto text = key == Key::CopyExpression ? expression : fields.value("literal").toString();
-        if (key != Key::Text && screen.copyText(text)) return;
-        auto &inspection = view.inspector.emplace();
-        inspection.result = fields;
-        inspection.expression = expression;
-        inspection.expanded = true;
-        if (key != Key::Text) {
+        if (inspectResult) {
+            const auto fields = engine.inspectResult(number);
+            auto &inspection = view.inspector.emplace();
+            inspection.result = fields;
+            inspection.expression = expression;
+            inspection.expanded = true;
+            if (fields.contains("cells")) inspection.array = fields;
+            return;
+        }
+        const auto text = key == Key::Yank && p.id == "Alt+R"
+            ? engine.inspectResult(number).value("literal").toString() : expression;
+        if (!screen.copyText(text)) {
             screen.nativeSelection();
-            inspection.plain = text;
-        } else if (fields.contains("cells")) inspection.array = fields;
+            view.inspector.emplace().plain = text;
+        }
         return;
     }
     if (p.id == "F12" && key == Key::Tab) {
@@ -632,7 +645,7 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
         return;
     }
     if (key != Key::Enter) {
-        p.navigate(event, screen.panelHeight(), engine);
+        p.navigate(event, screen.panelHeight(p.isBrowser()), engine);
         return;
     }
     if (p.matches.isEmpty() || p.invalid) return;
@@ -658,13 +671,6 @@ void Workspace::panelInput(Event event, Screen &screen, QTextStream &output, QSt
     if (item.action == "source") {
         view.source.emplace().load(item.key, item.payload);
         view.source->session = commands.sessions.name();
-        return;
-    }
-    if (item.action == "edit") {
-        draft.replace(0, draft.text.size(), item.payload.toStdWString());
-        historyIndex = -1;
-        view.review = true;
-        p = {};
         return;
     }
     if (item.action == "info") return;

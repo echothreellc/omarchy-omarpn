@@ -106,13 +106,19 @@ static QString askSteps() {
 CommandHelp lookupHelp(const Backend &engine, const QString &topic) {
     const auto source = engine.program(topic);
     if (!source.isEmpty()) return {topic + " = " + source, {}};
+    if (Backend::algebraFunctions(Backend::Syntax::Functional).contains(topic)) {
+        const auto note = QObject::tr("Use brackets and case-sensitive names. Angles are in radians.");
+        if (topic == "Log") return {"Log[x]   Log[b,x]", "Log[2,8] → 3", note};
+        if (topic == "Power") return {"Power[y,x]", "Power[2,3] → 8", note};
+        return {topic + "[x]", topic + "[1]", note};
+    }
     auto entry = commandHelp(topic);
     if (topic == "/llm") entry.note += '\n' + modelHelp();
     if (topic == "/ask") entry.note += '\n' + askSteps();
     return entry.usage.isEmpty() ? Knowledge::help(topic) : entry;
 }
 
-Evaluation evaluate(Backend &target, const QString &line, bool record) {
+Evaluation evaluate(Backend &target, const QString &line, bool record, Mode sourceMode) {
     Evaluation result;
     const auto tokens = Backend::tokenize(line);
     for (int i = 0; i < tokens.size(); ++i) {
@@ -139,7 +145,7 @@ Evaluation evaluate(Backend &target, const QString &line, bool record) {
             "stoA stoB stoC stoD stoE stoF deg rad grad bin oct dec hex stws sig+ clsig stosig colsig xcol ycol bestfit"
         ).split(' ');
         if (!expression.isEmpty() && !controls.contains(expression.last()) && !Backend::fitModels.contains(expression.last()))
-            target.recordResult(expression.join(' '));
+            target.recordResult(expression.join(' '), sourceMode);
     }
     return result;
 }
@@ -245,7 +251,8 @@ Evaluation runScript(Backend &target, const QString &path, bool record) {
 
 Workspace::Workspace(Backend &engine, Config &config, QTextStream &output, QTextStream &errors,
                      bool enableStartup, bool full)
-    : preferences(config), launch(config), llm(config), output(output), errors(errors),
+    : mode(entryModes.value(config.value("entry_mode"), Mode::Rpn)),
+      preferences(config), launch(config), llm(config), output(output), errors(errors),
       sessions(engine, config.defaults, config.historySize, config.session, output, errors),
       engine(engine), enableStartup(enableStartup), full(full) {
     llm.saveApproval = [this](const QString &key, const QString &id) {
@@ -309,8 +316,8 @@ Workspace::StoryStatus Workspace::acceptStory(quint64 id) {
     case Restricted::Acceptance::Full: return StoryStatus::Full;
     case Restricted::Acceptance::Accepted: break;
     }
-    engine.recordResult(reviewed->expression);
-    sessions.remember(reviewed->expression.toUtf8());
+    engine.recordResult(reviewed->expression, Mode::Rpn);
+    sessions.remember(reviewed->expression.toUtf8(), "RPN");
     return sessions.persist() ? StoryStatus::Accepted : StoryStatus::SaveFailed;
 }
 
@@ -330,7 +337,17 @@ Reply Workspace::idle(IdleKey key) {
     return reply;
 }
 
-Reply Workspace::submit(QString line) {
+Mode Workspace::historyMode(int index, Mode fallback) const {
+    return entryModes.value(sessions.history().modes.value(index).toLower(), fallback);
+}
+
+QString Workspace::modeLabel() const {
+    return entryModes.key(mode).toUpper();
+}
+
+Reply Workspace::submit(QString line, std::optional<Mode> recalled) {
+    // A history entry selects the parser for this line. Only /mode changes the prompt default.
+    auto inputMode = recalled.value_or(mode);
     Reply reply;
     line = line.trimmed();
     if (line.isEmpty()) return reply;
@@ -342,13 +359,29 @@ Reply Workspace::submit(QString line) {
         return reply;
     };
     if (line.startsWith('!') && line.size() > 1 && !line[1].isSpace()) {
-        const auto match = commands.lookup(line.mid(1).toUtf8());
-        if (match.isEmpty()) return fail(line + ": " + QObject::tr("History entry not found"));
-        line = QString::fromUtf8(match);
+        const int index = commands.lookup(line.mid(1).toUtf8());
+        if (index < 0) return fail(line + ": " + QObject::tr("History entry not found"));
+        line = QString::fromUtf8(commands.lines[index]);
+        const auto target = historyMode(index, mode);
+        const bool review = commands.first + index <= commands.loadedThrough || commands.modes[index] != modeLabel();
+        if (review && (!confirm || !confirm(entryModes.key(target).toUpper() + " > " + line))) return reply;
+        inputMode = target;
         if (onExpansion) onExpansion(line);
     }
     const auto command = line.simplified().section(' ', 0, 0);
     const auto argument = line.simplified().section(' ', 1);
+    if (command == "/mode") {
+        if (argument.isEmpty()) {
+            reply.topic = QObject::tr("Entry modes");
+            output << QObject::tr("Current mode: %1").arg(modeLabel()) << '\n'
+                   << QObject::tr("Available modes: %1").arg("RPN, ALG, FUN") << Qt::endl;
+        } else {
+            const auto selected = entryModes.constFind(argument.toLower());
+            if (selected == entryModes.cend()) return fail(commandHelp("/mode").usage);
+            mode = selected.value();
+        }
+        return reply;
+    }
     if (line == "/quit") {
         llm.clearInspection();
         reply.action = Action::Quit;
@@ -437,7 +470,7 @@ Reply Workspace::submit(QString line) {
         reply.historyStart = qMax(0, int(commands.lines.size()) - count);
         reply.action = Action::History;
     } else {
-        sessions.remember(line.toUtf8());
+        sessions.remember(line.toUtf8(), entryModes.key(inputMode).toUpper());
         if (command == "/help") {
             reply.action = Action::Help;
             reply.topic = argument;
@@ -453,7 +486,25 @@ Reply Workspace::submit(QString line) {
                 else reply.action = Action::Display;
             }
         } else {
-            reply.evaluation = evaluate(engine, line, true);
+            // HP 48 paired ticks still construct an object. Only the interactive
+            // prompt treats an unmatched leading tick as direct entry.
+            const bool direct = line.startsWith('\'') && line.count('\'') == 1;
+            const bool tick = inputMode == Mode::Rpn && direct;
+            if (tick || (inputMode != Mode::Rpn && line != "/")) {
+                Backend::SourceRange at{};
+                auto &result = reply.evaluation;
+                const auto syntax = inputMode == Mode::Functional ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
+                result.error = engine.expression(line.mid(int(tick)), &at, syntax);
+                if (result.ok()) engine.recordResult(line, inputMode);
+                else {
+                    result.token = line.mid(at.start + int(tick), at.end - at.start);
+                    if (inputMode == Mode::Functional && !result.token.isEmpty()) {
+                        for (const auto &name : Backend::algebraFunctions(syntax))
+                            if (name != result.token && name.compare(result.token, Qt::CaseInsensitive) == 0)
+                                result.error += " → " + name + "[]";
+                    }
+                }
+            } else reply.evaluation = evaluate(engine, line, true, inputMode);
             reply.action = Action::Display;
         }
         sessions.persist();

@@ -3,6 +3,7 @@ from collections import Counter
 from pathlib import Path
 import sys
 
+from mcp_approved import TOOLS
 from mcp_agent import CASES, grade, schedule, trial, compact, reconcile
 from tempfile import TemporaryDirectory
 from mcp_pilot import typed
@@ -17,7 +18,7 @@ def codex_trace():
         message = dict(type="item.completed", item=dict(type="agent_message",
                        phase="final_answer", text="15"))
         end = dict(type="turn.completed", usage=dict(input_tokens=50, cached_input_tokens=20))
-        item = dict(type="mcp_tool_call", server="omarpn", tool="calculate",
+        item = dict(type="mcp_tool_call", server="omarpn", tool="calculate_rpn",
                     arguments={"tokens":["9","9","*","12","12","*","+","sqrt"]},
                     result={"structured_content":{"ok":True, "result":{"type":"real","value":"15"}}})
 
@@ -54,10 +55,10 @@ def check(a, b):
             args = dict(tokens=tokens if side == "A" else typed(name, tokens))
             if options:
                 args.update(options[0])
-            calls.append(dict(function=dict(name=name if side == "A" else "calculate", arguments=args)))
+            calls.append(dict(function=dict(name=name if side == "A" else "calculate_rpn", arguments=args)))
 
         def chat(body):
-            assert len(body["tools"]) == (8 if side == "A" else 2)
+            assert [t["function"]["name"] for t in body["tools"]] == (TOOLS if side == "A" else TOOLS[:2])
             if calls:
                 return {"message": {"tool_calls": [calls.pop(0)]}}
             return {"message": {"content": steps[-1][2] if steps else "MAPLE"}}

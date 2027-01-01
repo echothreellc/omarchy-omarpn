@@ -2,8 +2,9 @@
 
 OmaRPN is a scientific calculator for [Omarchy](https://omarchy.org/) that uses reverse Polish notation (RPN). Its desktop app and two terminal clients share a 100-level stack design and a [GNU MPFR](https://www.mpfr.org/) math engine with at least 512 bits of working precision.
 
-- Work with exact fractions, convert units, and calculate with complex numbers, vectors and matrices.
+- Work with exact fractions, convert units, and calculate with real and complex scalars, vectors and matrices.
 - Solve linear systems, fit curves to data, and perform bit operations in different number bases.
+- Switch between [RPN, algebraic and functional input](docs/manual/cli.md#entry-modes) on the same terminal stack.
 - Automate calculations with RPN programs, algebraic functions and scripts. Both terminal clients also offer an optional [story problem solver](#story-problem-solver) that turns questions into RPN you can review.
 - Give an AI agent access to [stateless local calculations](docs/manual/mcp.md) with `omarpn-mcp`. Agents connect only when configured.
 
@@ -44,7 +45,7 @@ The model proposes an RPN calculation. OmaRPN runs it in isolation and previews 
 
 OmaRPN includes `omarpn-mcp`, a Model Context Protocol (MCP) server. [Connect an AI agent](docs/manual/mcp.md) to let it find supported operations and run high-precision calculations locally. Each calculation starts with an empty stack and leaves your desktop and terminal sessions untouched.
 
-Try asking your connected agent to “Use OmaRPN to calculate the square root of 2 to 30 significant digits.” The agent can call `calculate` with these arguments.
+Try asking your connected agent to “Use OmaRPN to calculate the square root of 2 to 30 significant digits.” The agent can call `calculate_rpn` with these arguments.
 
 ```json
 {"tokens":["2","sqrt"],"significantDigits":30}
@@ -54,14 +55,14 @@ The result rounded to 30 significant digits is `1.41421356237309504880168872421`
 
 ## Install on Omarchy
 
-Both **v0.10.0** packages include `omarpn`, `omarpn-tui`, `omarpn-cli` and `omarpn-mcp`. Run `uname -m` to choose your download.
+Both **v0.11.0** packages include `omarpn`, `omarpn-tui`, `omarpn-cli` and `omarpn-mcp`. Run `uname -m` to choose your download.
 
 | Architecture | Download |
 | --- | --- |
-| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.10.0/omarpn-0.10.0-1-x86_64.pkg.tar.zst) |
-| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.10.0/omarpn-0.10.0-1-aarch64.pkg.tar.zst) |
+| `x86_64` (Intel or AMD) | [Arch Linux package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.11.0/omarpn-0.11.0-1-x86_64.pkg.tar.zst) |
+| `aarch64` (ARM64) | [Arch Linux ARM package](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.11.0/omarpn-0.11.0-1-aarch64.pkg.tar.zst) |
 
-Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.10.0/SHA256SUMS)
+Save the matching package and [SHA256SUMS](https://github.com/echothreellc/omarchy-omarpn/releases/download/v0.11.0/SHA256SUMS)
 in `~/Downloads`. Keep the original filenames and leave the package compressed.
 
 For an extra check, [verify the release asset](docs/manual/install.md#verify-a-release-asset) before continuing. Run this block to check the checksum and install the package only if it matches.
@@ -74,7 +75,7 @@ For an extra check, [verify the release asset](docs/manual/install.md#verify-a-r
     x86_64|aarch64) ;;
     *) echo "Unsupported architecture" >&2; exit 1 ;;
   esac
-  package="omarpn-0.10.0-1-$arch.pkg.tar.zst"
+  package="omarpn-0.11.0-1-$arch.pkg.tar.zst"
   digest=$(awk -v file="$package" '$2 == file { print $1 }' SHA256SUMS) || exit 1
   printf '%s  %s\n' "$digest" "$package" | sha256sum --check --strict - &&
     sudo pacman -U "./$package"

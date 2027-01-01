@@ -8,7 +8,7 @@ See [model settings](models.md) for local status, provider tests and the session
 
 ## Startup configuration
 
-The interactive CLI reads `$XDG_CONFIG_HOME/omarpn-cli/config` (normally
+The interactive CLI and TUI read `$XDG_CONFIG_HOME/omarpn-cli/config` (normally
 `~/.config/omarpn-cli/config`). The file is optional. Here are the built-in
 defaults, with an example named session commented out:
 
@@ -18,6 +18,9 @@ color = auto
 highlight = on
 stack_depth = 10
 precision = 10
+
+# Interactive startup
+entry_mode = rpn
 
 # New sessions
 angle = deg
@@ -46,6 +49,13 @@ warning with the file and line number. Other settings still apply.
 - `angle` (`deg`, `rad` or `grad`), `base` (`bin`, `oct`, `dec` or `hex`) and
   `word_size` (1–64 bits) apply to new sessions. Restored sessions keep
   their saved modes.
+- `entry_mode` (`rpn`, `alg` or `fun`) sets the [entry mode](cli.md#entry-modes)
+  at launch, including restored sessions and `--fresh`. For example,
+  `/config set entry_mode alg` starts both clients in ALG next time.
+  Use `/config unset entry_mode` to restore the RPN default on the next launch.
+  Editing or reloading this setting leaves the current mode unchanged.
+  The command-line option `--mode rpn|alg|fun` overrides this preference for
+  one launch in either client. Startup scripts still use RPN.
 - `default_session` selects a [named session](#named-sessions). An explicit
   `--session NAME` takes precedence. `--fresh` uses the configured defaults
   without loading or saving a session.
@@ -76,7 +86,10 @@ sessions. Other settings take effect on the next launch.
 ## Configurable prompt
 
 Add a `prompt` line to `~/.config/omarpn-cli/config` to choose what appears
-before each command. Omit it to keep `omarpn>` or `omarpn[work]>`.
+before each command. Omit it to keep `RPN>` or `RPN[work]>` in RPN.
+Use `{mode}` for the active label (`RPN`, `ALG` or `FUN`). With no
+mode field, the CLI adds the ALG or FUN label to your custom prompt.
+The default FUN prompt is `FUN>`. Use `{mode} {angle}>` to show `FUN RAD>`.
 
 ```ini
 prompt = {session} [{angle} {base}] ({depth}) >
@@ -152,7 +165,7 @@ omarpn-cli --list-sessions
 omarpn-cli --list-sessions --json
 ```
 
-The prompt shows the active name, for example `omarpn[work]>`. Each name
+The prompt shows the active name, for example `RPN[work]>`. Each name
 has its own stack, registers, variables, statistics, modes, last operands,
 undo/redo, saved results and command history. Type `/quit` and reopen the same
 name to continue. Run `omarpn-cli --no-config` to open the original unnamed session even
@@ -163,7 +176,10 @@ Back up your sessions before upgrading if you plan to return to an older
 release. Older releases may be unable to read the new format. The CLI and
 TUI check the format version and SHA-256 digest before loading a new-format
 session. If either check fails, they leave the file untouched. Use
-`--fresh` to work without it. Command history remains plain text.
+`--fresh` to work without it. Command history remains plain text. A separate private
+`history.modes` file records each entry's RPN, ALG or FUN notation.
+Missing or mismatched metadata leaves the affected entries untyped.
+Keep both files together when moving a session.
 
 ### Recovering unsaved work
 
@@ -237,16 +253,16 @@ each session. An asterisk marks the active session.
 For example, try a calculation in a copy and switch back to the original.
 
 ```text
-omarpn[work]> 42
+RPN[work]> 42
 X 1  42
-omarpn[work]> /session copy trial
+RPN[work]> /session copy trial
 Created session trial
-omarpn[work]> /session use trial
+RPN[work]> /session use trial
 Switched to session trial
 X 1  42
-omarpn[trial]> 2 *
+RPN[trial]> 2 *
 X 1  84
-omarpn[trial]> /session -
+RPN[trial]> /session -
 Switched to session work
 X 1  42
 ```
@@ -278,16 +294,16 @@ At the interactive prompt, use `/results` to list saved calculations,
 without regard to case. For example, in an empty session:
 
 ```text
-omarpn> 10 4 /
+RPN> 10 4 /
 X 1  2.5
-omarpn> 49 sqrt
+RPN> 49 sqrt
 Y 2  2.5
 X 1  7
-omarpn> /results
+RPN> /results
     1  10 4 /  →  2.5
     2  49 sqrt  →  7
-omarpn> clear
-omarpn> 2 result
+RPN> clear
+RPN> 2 result
 X 1  7
 ```
 
@@ -296,6 +312,12 @@ continue calculating on the same line, as in `2 result 3 *`. The value keeps
 its stored precision, fraction, units and word type. Recalling a random
 number gives you the original draw. Running a command again with `!2`
 uses command history and evaluates it again.
+
+New terminal results store the expression’s entry mode independently of
+command history. The [TUI Results browser](tui.md#history-and-results)
+uses this mode when you press **→** to edit the expression. Older sessions
+still load. Once you save results with entry modes, older versions of
+OmaRPN cannot open that session.
 
 By default the CLI keeps the last 100 results in its session file. Result numbers are
 independent of `/history` and stay the same across restarts. Each successful

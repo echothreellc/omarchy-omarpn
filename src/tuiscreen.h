@@ -1,4 +1,5 @@
 #pragma once
+#include "notation.h"
 
 #include "backend.h"
 #include "arraygrid.h"
@@ -16,7 +17,7 @@ namespace Tui {
 struct Search {
     Draft query;
     int index = -1;
-    QString match;
+    QString match, label;
 };
 
 struct Inspector : Terminal::GridCursor {
@@ -67,10 +68,11 @@ struct View {
     Menu menu;
     Panel panel;
     QStringList candidates;
-    enum Palette { NoPalette, Commands, Files, Transfer, SessionCommands, Sessions, FullTargets, HelpTopics, ModelCommands, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
+    enum Palette { NoPalette, Commands, Files, Transfer, SessionCommands, Sessions, FullTargets, EntryModes, HelpTopics, ModelCommands, ConfigCommands, ConfigKeys, ConfigSet, ConfigValues };
     Palette palette = NoPalette;
     bool submitPalette = false;
     int candidate = 0;
+    Terminal::Mode notation = Terminal::Mode::Rpn;
     QString session, angle, base, wordSize, message;
     QStringList stack, memory, results;
     QString reportTitle, reportScheme;
@@ -100,7 +102,7 @@ public:
     bool small() const;
     bool draw(View &view, const Draft &draft, const Backend &engine, bool question = false);
     Event questionEvent(View &view, Draft &input, const Backend &engine, bool retrieval);
-    int panelHeight() const;
+    int panelHeight(bool browser = false) const;
     int stackPageSize() const;
     int pageSize(Page page) const;
     int draftWidth() const;

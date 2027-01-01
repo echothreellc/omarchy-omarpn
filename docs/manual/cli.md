@@ -7,6 +7,65 @@
 With the combined package or a standard source install, run `omarpn-cli`
 to open the interactive calculator. Desktop and CLI sessions stay separate.
 
+## Entry modes
+
+The CLI and TUI start in RPN by default. Use `/config set entry_mode alg`
+to start both in ALG on future launches. Switching with `/mode` or recalling
+a command leaves the [startup preference](sessions.md#startup-configuration) unchanged.
+
+Enter `/mode` to see the current mode and all three choices. Type
+`/mode` followed by a space. Press Tab in the TUI or Tab twice in the CLI
+to see each mode with a short example. Use `/help /mode` to compare results.
+
+The CLI and TUI share these modes. The second column runs immediately.
+Enter the literals and `input` commands in RPN mode to defer evaluation.
+
+| Mode | Enter to get 5 | Stored literal | Options for `input` | What `eval` does |
+| --- | --- | --- | --- | --- |
+| `/mode rpn` | `25 sqrt` | `<< 25 sqrt >>` | `{ rpn v obj }` | Runs the program on the stack |
+| `/mode alg` | `sqrt(25)` | `'sqrt(25)'` | `{ alg v obj }` | Evaluates with the session angle setting |
+| `/mode fun` | `Sqrt[25]` | `fun'Sqrt[25]'` | `{ fun v obj }` | Evaluates in radians |
+
+For example, enter `"Formula?" { fun v obj } input` and reply `Sqrt[25]`.
+The object remembers its notation. Enter `eval` to get 5. The `v` flag
+lets you correct invalid syntax. Omit `obj` to receive a string.
+Only evaluate trusted replies. See [Returning an object](interactive.md#returning-an-object).
+
+Use `/mode alg` for algebraic input. Enter `sqrt(3^2+4^2)` to push 5, then
+`/mode rpn` and `2 *` to get 10. Use explicit multiplication. Each expression
+pushes one result in a single undo step. Bare `/` still divides stack
+operands. Return to RPN for programs and stack commands.
+
+Use `/mode fun` for case-sensitive calls such as `Sqrt[Power[3,2]+4^2]`.
+`Log[E]` is the natural logarithm and `Log[2,8]` gives 3. Use `Pi` and
+`E` for constants. Other functions include `Factorial`, `Abs`, `Exp`,
+`Sin`, `Cos` and `Tan`. Use `ArcSin` for inverse sine and `Sinh` for
+hyperbolic sine. FUN always uses radians. Returning to ALG or RPN
+restores the session angle convention. Tab completes `Sq` to `Sqrt[`.
+Use `/help Log` for both logarithm forms.
+
+Switching sessions keeps the current entry mode. A recalled command uses
+its own mode while you edit and run it. For example, recall `Sqrt[25]`
+from RPN. The prompt shows FUN while you edit. Press Enter to get 5,
+then type `2 *` at the RPN prompt to get 10. Cancelling the draft or
+submitting an invalid expression also returns to RPN. Older entries with
+no recorded mode use the current prompt. See [History and autosave](#history-and-autosave).
+
+Use `--mode rpn`, `--mode alg` or `--mode fun` to override the startup
+preference for one launch. For example, `omarpn-cli --mode fun` opens a
+FUN prompt. The same option selects the syntax for a batch calculation.
+
+```sh
+omarpn-cli --mode rpn 25 sqrt
+omarpn-cli --mode alg 'sqrt(3^2+4^2)'
+omarpn-cli --mode fun 'Sqrt[3^2+4^2]'
+```
+
+Each command prints 5. Add `--json` for a snapshot. In ALG or FUN, quote
+the whole expression as one argument or pipe one expression per nonblank line. Batch input
+defaults to RPN regardless of `entry_mode`. Omit `--mode` with `--file`,
+`--keys` and `--list-sessions`. Startup scripts and script files use RPN.
+
 Run `omarpn-cli --version` or `omarpn-cli -v` to print the executable name
 and version on one line and exit without reading input or opening a session.
 Either flag takes precedence anywhere before the first standalone `--`.
@@ -212,6 +271,8 @@ numeric literals in green, names and quoted text in yellow, and units in
 magenta. Numeric literals include fractions, complex numbers, integer
 words, vectors and matrices. The editor checks each array as a whole.
 For example, `[[3][4]] qr` shows the matrix in green and `qr` in cyan.
+Complex pairs work inside arrays. For example, `[3 (0,4)] abs` gives 5.
+See [vectors and matrices](matrices.md) for storage and editing.
 A ragged matrix like `[[1][2 3]]` stays red until the rows have equal length.
 
 Red also flags malformed numbers, unknown units and unexpected symbols.
@@ -296,11 +357,19 @@ value until the next calculation.
 
 The interactive CLI saves the stack, last operands, six registers, named variables, angle unit, number base,
 and word size after each change. By default it keeps the last 100 command lines, skipping
-consecutive duplicates. Type `/history` for a numbered list or `/history 10` for
+consecutive duplicates in the same entry mode. Type `/history` for a numbered list or `/history 10` for
 the last ten commands. Numbers keep increasing during a session. After command
 101, the list runs from 2 to 101. The history file stores only commands, so
 the next launch numbers those same entries from 1 to 100. Listing history
 leaves the stack and history unchanged.
+
+Recall restores the input syntax. The calculation uses the current stack,
+variables, angle setting, base and word size. For example, replaying
+`30 sin` after switching to radians gives a different answer. Replay
+`deg 30 sin` to set degrees explicitly. FUN always uses radians. To reuse a
+stored value without running its calculation again, use `/results` and
+`N result`.
+
 By default the interactive CLI saves up to 100 calculator steps across launches.
 Each change counts separately, so `10 4 /` takes three steps. After restarting,
 `undo` restores 10 and 4. You can quit, reopen and use `redo` to divide again.
@@ -314,7 +383,10 @@ Close older CLI versions before managing their sessions, since those
 versions do not check session locks.
 
 At the interactive prompt, enter a shortcut on its own line to echo and run
-a previous command. History records the expanded command. A failed lookup
+a previous command. If the entry comes from disk, has an unknown mode or
+uses a different mode, review the target mode and command before confirming.
+The original prompt mode stays in effect after expansion or cancellation.
+History records the expanded command. A failed lookup
 leaves both the stack and history unchanged.
 
 | Shortcut | Command to run |
@@ -347,11 +419,11 @@ either `<< >>` or `« »`. Closing the outer program pushes a program object.
 To store it immediately, include its quoted name and `sto` on the closing line.
 
 ```text
-omarpn> « → a b
+RPN> « → a b
 ...>   « a sq
 ...>     b sq + sqrt »
 ...> » 'hypotenuse' sto
-omarpn> 3 4 hypotenuse
+RPN> 3 4 hypotenuse
 X 1  5
 ```
 
@@ -360,7 +432,7 @@ list. Finish the last row and close the outer bracket to submit the whole
 array. For example, the following matrix has determinant −2.
 
 ```text
-omarpn> [[1 2]
+RPN> [[1 2]
 ...> [3 4]] det
 X 1  -2
 ```
@@ -368,13 +440,14 @@ X 1  -2
 End any calculation line with a backslash (`\`) to keep writing. For
 example, enter `3 square \` and then `4 square + sqrt` to get 5.
 
-An unmatched single quote no longer starts a continuation. Close the quote
-before pressing Enter or use an explicit backslash to split an expression.
+At the RPN prompt, type `'2+3` and press Enter to push 5. Paired quotes
+as in `'2+3'` keep the expression as an object. Use a trailing backslash
+to continue before submitting. Scripts still require paired quotes.
 As with other RPN errors, earlier tokens on the line can still run. For
 example, `3 'rate` pushes 3 before reporting the missing quote.
 
 ```text
-omarpn> '2 + \
+RPN> '2 + \
 ...> 3' eval
 X 1  5
 ```

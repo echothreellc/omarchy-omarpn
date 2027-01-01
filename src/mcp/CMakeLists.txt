@@ -50,6 +50,8 @@ endif()
 if(OMARPN_MCP_STDIO)
   add_test(NAME mcp-harness-stdio COMMAND ${PROJECT_SOURCE_DIR}/bin/mcp-test
            --spawn $<TARGET_FILE:omarpn-mcp> --group all)
+  add_test(NAME mcp-complex-arrays COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_complex.py
+           $<TARGET_FILE:omarpn-mcp>)
   add_test(NAME mcp-stdio COMMAND python3 -B ${PROJECT_SOURCE_DIR}/tests/mcp_stdio.py
            $<TARGET_FILE:omarpn-mcp>)
 endif()

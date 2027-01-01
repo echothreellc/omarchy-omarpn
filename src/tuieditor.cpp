@@ -5,6 +5,7 @@
 
 namespace Tui {
 void Draft::set(const QString &line) {
+    recalled.reset();
     text = line.toStdWString();
     for (auto &c : text)
         if (!c || wcwidth(c) < 0) c = L' ';
@@ -26,6 +27,7 @@ void Draft::replace(size_t begin, size_t end, const std::wstring &value) {
     undo.push_back(*this);
     redo.clear();
     text.replace(begin, end - begin, value);
+    if (text.empty()) recalled.reset();
     moveTo(begin + value.size());
 }
 

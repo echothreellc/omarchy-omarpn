@@ -12,18 +12,21 @@
 namespace Terminal {
 namespace {
 constexpr qsizetype fileLimit = 64 * 1024 * 1024;
-constexpr char sessionHeader[] = "OmaRPN-session 1\n";
+constexpr char legacyHeader[] = "OmaRPN-session 1\n";
+constexpr char sessionHeader[] = "OmaRPN-session 2\n";
 
 // Include the command history in the digest, independently of the calculator's
 // own versioned record. The separator after the length precedes binary data.
 QByteArray archive(const Backend &engine, const History &history) {
     const auto state = engine.saveWithHistory();
-    const auto body = QByteArray::number(state.size()) + '\n' + state + history.lines.join('\n');
+    const auto body = QByteArray::number(state.size()) + '\n' + state +
+                      history.modes.join(',').toLatin1() + '\n' + history.lines.join('\n');
     return sessionHeader + QCryptographicHash::hash(body, QCryptographicHash::Sha256) + body;
 }
 
-bool unpack(QByteArray data, QByteArray &state, QList<QByteArray> &history) {
-    if (!data.startsWith(sessionHeader)) return false;
+bool unpack(QByteArray data, QByteArray &state, QList<QByteArray> &history, QStringList &modes) {
+    const bool legacy = data.startsWith(legacyHeader);
+    if (!legacy && !data.startsWith(sessionHeader)) return false;
     data.remove(0, sizeof(sessionHeader) - 1);
     const auto digest = data.left(32);
     data.remove(0, 32);
@@ -33,10 +36,19 @@ bool unpack(QByteArray data, QByteArray &state, QList<QByteArray> &history) {
     const int size = data.left(split).toInt();
     if (size <= 0 || size > data.size() - split - 1) return false;
     state = data.mid(split + 1, size);
-    const auto lines = data.mid(split + 1 + size);
-    if (lines.isEmpty()) return true;
+    auto lines = data.mid(split + 1 + size);
+    if (!legacy) {
+        const auto end = lines.indexOf('\n');
+        if (end < 0 || end > 40000) return false;
+        if (end || lines.size() > 1) modes = QString::fromLatin1(lines.left(end)).split(',');
+        for (const auto &mode : modes)
+            if (!mode.isEmpty() && (!entryModes.contains(mode.toLower()) || mode != mode.toUpper())) return false;
+        lines.remove(0, end + 1);
+    }
+    if (lines.isEmpty()) return modes.isEmpty();
     if (lines.count('\n') >= 10000 || !lines.isValidUtf8()) return false;
     history = lines.split('\n');
+    if (!legacy && modes.size() != history.size()) return false;
     static const QRegularExpression controls(R"([\x00-\x08\x0b-\x1f\x7f-\x9f])");
     for (const auto &line : history)
         if (line.isEmpty() || QString::fromUtf8(line).contains(controls)) return false;
@@ -126,7 +138,7 @@ Reply Workspace::transfer(const QString &line) {
             if (!engine.readArray(rows, vector, stats) || vector != (type == "vector"))
                 error = QObject::tr("Invalid array");
             else if (rows.isEmpty()) error = QObject::tr("No observations");
-            else for (const auto &row : rows) data += row.join(csv ? ',' : '\t').toUtf8() + '\n';
+            else for (const auto &row : rows) data += ArrayTable::formatRow(row, csv).toUtf8() + '\n';
         }
         if (error.isEmpty()) error = writeFile(path, data, *this);
         return reply;
@@ -139,14 +151,15 @@ Reply Workspace::transfer(const QString &line) {
     if (session) {
         QByteArray record;
         QList<QByteArray> lines;
-        if (!unpack(data, record, lines)) error = QObject::tr("Invalid transfer file");
-        else error = sessions.importSession(name, record, lines);
+        QStringList modes;
+        if (!unpack(data, record, lines, modes)) error = QObject::tr("Invalid transfer file");
+        else error = sessions.importSession(name, record, lines, modes);
         return reply;
     }
     if (object) error = engine.importObject(data);
     else if (!data.isValidUtf8() || data.contains('\0')) error = QObject::tr("Invalid transfer file");
     else if (data.count('\n') > Backend::arrayLimit || data.count('\r') > Backend::arrayLimit ||
-             data.count(csv ? ',' : '\t') >= Backend::arrayLimit)
+             data.count(csv ? ',' : '\t') >= (csv ? 2 : 1) * Backend::arrayLimit)
         error = QObject::tr("Invalid array dimensions");
     else {
         ArrayGrid grid;

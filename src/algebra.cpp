@@ -1,5 +1,7 @@
 #include "backend.h"
 #include <QScopeGuard>
+#include <QScopedValueRollback>
+#include <algorithm>
 #include <QRegularExpression>
 
 namespace {
@@ -13,7 +15,25 @@ struct Term {
 };
 }
 
+static const QStringList unary = QString(
+    "sqrt sq square re im conj inv neg sign abs trn idn det trace rank cond rref egvl arg fact ln log exp ten sin cos tan asin acos atan "
+    "sinh cosh tanh asinh acosh atanh").split(' ');
+static const QStringList binary{"root", "logx", "mod", "dot", "cross", "lsq"};
+
+static const QMap<QString, QString> functionalCalls{
+    {"Sqrt", "sqrt"}, {"Power", "^"}, {"Factorial", "fact"}, {"Abs", "abs"},
+    {"Log", "ln"}, {"Exp", "exp"}, {"Sin", "sin"}, {"Cos", "cos"}, {"Tan", "tan"},
+    {"ArcSin", "asin"}, {"ArcCos", "acos"}, {"ArcTan", "atan"},
+    {"Sinh", "sinh"}, {"Cosh", "cosh"}, {"Tanh", "tanh"},
+    {"ArcSinh", "asinh"}, {"ArcCosh", "acosh"}, {"ArcTanh", "atanh"}
+};
+
+QStringList Backend::algebraFunctions(Syntax syntax) {
+    return syntax == Syntax::Functional ? functionalCalls.keys() : unary + binary;
+}
+
 class Backend::Algebra {
+    bool functional = false;
     QStringList tokens;
     int pos = 0;
 
@@ -38,26 +58,39 @@ class Backend::Algebra {
             if (token == "-") terms.append({Term::Operation, "neg", 0, index});
         } else if (token.front().isDigit() || token.front() == '.') {
             terms.append({Term::Number, token, 0, index});
-        } else if (token.front().isLetter() && take("(")) {
+        } else if (token.front().isLetter() && take(functional ? "[" : "(")) {
+            const QString close = functional ? "]" : ")";
+            const auto begin = terms.size();
+            auto second = begin;
             int count = 0;
-            if (!take(")")) {
+            if (!take(close)) {
                 do {
+                    if (count == 1) second = terms.size();
                     if (++count > 100 || !expression(0, depth + 1)) return false;
                 } while (take(","));
-                if (!take(")")) return false;
+                if (!take(close)) return false;
             }
-            static const QStringList unary = QString(
-                "sqrt sq square re im conj inv neg sign abs trn idn det trace rank cond rref egvl arg fact ln log exp ten sin cos tan asin acos atan "
-                "sinh cosh tanh asinh acosh atanh").split(' ');
-            static const QStringList binary{"root", "logx", "mod", "dot", "cross", "lsq"};
-            if (unary.contains(token) || binary.contains(token)) {
+            if (functional) {
+                auto op = functionalCalls.value(token);
+                if (token == "Log" && count == 2) {
+                    // Log[base,value] compiles to value base logx. Move whole subexpressions.
+                    std::rotate(terms.begin() + begin, terms.begin() + second, terms.end());
+                    op = "logx";
+                } else if (op.isEmpty() || count != (op == "^" ? 2 : 1)) {
+                    pos = index;
+                    return false;
+                }
+                terms.append({Term::Operation, op, 0, index});
+            } else if (unary.contains(token) || binary.contains(token)) {
                 if (count != (binary.contains(token) ? 2 : 1)) return false;
                 terms.append({Term::Operation, token, 0, index});
             } else {
                 if (!name(token)) return false;
                 terms.append({Term::Call, token, count, index});
             }
-        } else if (token == "pi" || token == "tau" || token == "phi" || token == "euler") {
+        } else if (functional && (token == "Pi" || token == "E")) {
+            terms.append({Term::Operation, token == "Pi" ? "pi" : "euler", 0, index});
+        } else if (!functional && (token == "pi" || token == "tau" || token == "phi" || token == "euler")) {
             terms.append({Term::Operation, token, 0, index});
         } else {
             if (!name(token)) { --pos; return false; }
@@ -77,6 +110,11 @@ class Backend::Algebra {
     }
 
 public:
+    bool radians() const { return functional; }
+    bool parseObject(const QString &source, bool locate = false) {
+        if (source.startsWith("fun'")) return parse(source.mid(3), locate, Syntax::Functional);
+        return parse(source, locate);
+    }
     QString function;
     QStringList parameters;
     QList<Term> terms;
@@ -91,10 +129,11 @@ public:
     }
     QList<SourceRange> offsets;
     SourceRange end{};
-    bool parse(const QString &source, bool locate = false) {
+    bool parse(const QString &source, bool locate = false, Syntax syntax = Syntax::Algebraic) {
+        functional = syntax == Syntax::Functional;
         if (source.size() < 3 || source.size() > 65536 || !source.startsWith('\'') || !source.endsWith('\'')) return false;
         static const QRegularExpression lexeme(
-            R"([a-zA-Z][a-zA-Z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+*/^(),=-])");
+            R"([a-zA-Z][a-zA-Z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+*/^(),=\[\]-])");
         for (int offset = 1; offset < source.size() - 1;) {
             if (source[offset].isSpace()) {
                 ++offset;
@@ -113,6 +152,7 @@ public:
         }
         end = {source.size() - 1, source.size() - 1};
         if (tokens.contains("=")) {
+            if (functional) return false;
             function = tokens.value(pos++);
             if (!name(function) || !take("(")) return false;
             if (!take(")")) {
@@ -128,6 +168,40 @@ public:
         return expression(0, 0) && pos == tokens.size();
     }
 };
+
+QStringList Backend::expressionTokens(const QString &source, Syntax syntax) {
+    Algebra parsed;
+    if (!parsed.parse("'" + source + "'", false, syntax) || !parsed.function.isEmpty()) return {};
+    QStringList result;
+    for (const auto &term : parsed.terms) {
+        if (term.kind == Term::Variable || term.kind == Term::Call) return {};
+        result.append(term.text == "sq" ? "square" : term.text);
+    }
+    return result;
+}
+
+QString Backend::expression(const QString &source, SourceRange *at, Syntax syntax) {
+    Algebra parsed;
+    const bool valid = parsed.parse("'" + source + "'", true, syntax) && parsed.function.isEmpty();
+    SourceRange site = parsed.failure();
+    auto errorAt = [&](const QString &error) {
+        if (at) *at = {qMax<qsizetype>(0, site.start - 1), qMax<qsizetype>(0, site.end - 1)};
+        message = error;
+        return message;
+    };
+    if (!valid || editing()) return errorAt(tr("Invalid expression"));
+    if (state.stack.size() >= 100) return errorAt(tr("Stack full"));
+
+    Backend scratch;
+    scratch.state = state;
+    scratch.state.stack.clear();
+    int remaining = instructionLimit;
+    const auto error = scratch.evaluateAlgebraic({}, 0, remaining, 0, {}, {}, &parsed, &site);
+    if (!error.isEmpty()) return errorAt(error);
+    if (scratch.state.stack.size() != 1) return errorAt(tr("Invalid expression"));
+    execute({}, {}, {}, 0, nullptr, nullptr, &scratch.state.stack.last(), true);
+    return message;
+}
 
 QList<Backend::Definition> Backend::definitions() const {
     QList<Definition> result;
@@ -155,6 +229,16 @@ QList<Backend::SourceRange> Backend::debugSites(const QString &canonical) const 
     return sites;
 }
 
+bool Backend::validFunctional(const QString &source) {
+    Algebra parsed;
+    return source.startsWith("fun'") && parsed.parseObject(source);
+}
+
+bool Backend::validInputExpression(const QString &reply, Syntax syntax) {
+    Algebra parsed;
+    return parsed.parse("'" + reply + "'", false, syntax) && parsed.function.isEmpty();
+}
+
 bool Backend::validAlgebraic(const QString &source, SourceRange *at) {
     Algebra algebra;
     const bool valid = algebra.parse(source, at != nullptr);
@@ -163,17 +247,22 @@ bool Backend::validAlgebraic(const QString &source, SourceRange *at) {
 }
 
 QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remaining, int arity,
-                                   const QList<QMap<QString, Value>> &scopes, const QString &name) {
+                                   const QList<QMap<QString, Value>> &scopes, const QString &name,
+                                   const Algebra *compiled, SourceRange *at) {
     if (depth >= 32) {
         remaining = -1;
         return tr("Program limit exceeded");
     }
-    Algebra algebra;
-    if (!algebra.parse(source, bool(observer))) return tr("Invalid expression");
+    Algebra parsed;
+    const bool fun = source.startsWith("fun'");
+    if (!compiled && !parsed.parseObject(source, bool(observer))) return tr("Invalid expression");
+    const auto &algebra = compiled ? *compiled : parsed;
+    QScopedValueRollback angle(state.angle, algebra.radians() ? Angle::Radians : state.angle);
     Scopes bindings;
     if (observer) {
         QList<SourceRange> sites;
         algebra.appendSites(sites);
+        if (fun) for (auto &site : sites) { site.start += 3; site.end += 3; }
         enterFrame(name, source, std::move(sites), bindings);
     }
     const auto leave = qScopeGuard([&] { if (observer) leaveFrame(); });
@@ -191,6 +280,7 @@ QString Backend::evaluateAlgebraic(const QString &source, int depth, int &remain
     if (observer) bindings.append(locals);
     int index = 0;
     for (const auto &term : algebra.terms) {
+        if (at) *at = algebra.offsets.at(term.index);
         if (--remaining < 0) return instructionError(tr("Program limit exceeded"), remaining);
         if (observer && !beforeInstruction(index++)) {
             remaining = -1;

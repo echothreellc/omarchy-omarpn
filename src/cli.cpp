@@ -136,13 +136,19 @@ struct Palette {
     }
     QString error(const QString &text) const { return style(text, "\033[31m"); }
 
-    QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh) const {
-        if (format.isEmpty()) format = session.isEmpty() ? "omarpn>" : "omarpn[{session}]>";
+    QByteArray prompt(QString format, const QString &session, const Backend &engine, bool fresh,
+                      const QString &mode) const {
+        if (format.isEmpty()) {
+            format = mode + (session.isEmpty() ? ">" : "[{session}]>");
+        } else if (mode != "RPN" && !format.contains("{mode}")) {
+            format.prepend(mode + " ");
+        }
+        format.replace("{mode}", mode);
         format.replace("{session}", fresh ? QObject::tr("(fresh)")
                                          : session.isEmpty() ? QObject::tr("(unnamed)") : session);
         if (format.contains('{')) {
             const auto display = engine.display();
-            format.replace("{angle}", engine.angleUnit())
+            format.replace("{angle}", mode == "FUN" ? "RAD" : engine.angleUnit())
                   .replace("{base}", display.value("base").toString())
                   .replace("{depth}", display.value("depth").toString())
                   .replace("{word_size}", display.value("wordSize").toString());
@@ -275,11 +281,11 @@ static void printArray(QTextStream &out, const Palette &colors, const QString &l
 // Only the interactive editor assembles physical lines. The engine and
 // history both receive the same single command as a one-line submission.
 static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt, const QByteArray &more,
-                        QTextStream &output, bool &ask) {
+                        QTextStream &output, bool &ask, Terminal::Mode &mode) {
     QStringList draft;
     while (true) {
         const bool continuing = !draft.isEmpty();
-        if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace)) return false;
+        if (!CliEditor::read(continuing ? more : prompt, line, continuing, &backspace, mode)) return false;
         if (!continuing && line.isEmpty()) return true;
         if (!continuing && CliEditor::isQuestion(line)) {
             ask = true;
@@ -308,7 +314,7 @@ static bool readCommand(QString &line, bool &backspace, const QByteArray &prompt
         draft.append(line);
         if (extend) continue;
         line = draft.join(' ').trimmed();
-        if (!Terminal::incomplete(line)) return true;
+        if (mode != Terminal::Mode::Rpn || !Terminal::incomplete(line)) return true;
     }
 }
 
@@ -403,11 +409,13 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         if (!entry.example.isEmpty()) out << QObject::tr("Example") << "  " << entry.example << '\n';
         return true;
     }
-    out << "omarpn-cli [--fresh | --session NAME] [--no-config | --no-startup] [--no-color] [--full]\n"
+    out << "omarpn-cli [--fresh | --session NAME] [--mode rpn|alg|fun] [--no-config | --no-startup] [--no-color] [--full]\n"
            "omarpn-cli (--version | -v)\n"
            "omarpn-cli [--full | --json] (--file | -f) PATH [--] [LITERAL ...]\n"
            "omarpn-cli (--export-hp48 | --import-hp48) PATH\n"
            "omarpn-cli --list-sessions [--json] [--no-config]\n"
+           "omarpn-cli [--full | --json] --mode alg 'sqrt(3^2+4^2)'\n"
+           "omarpn-cli [--full | --json] --mode fun 'Sqrt[3^2+4^2]'\n"
            "omarpn-cli [--full | --json] [--] 12 3 / ...\n"
            "omarpn-cli 100_km 1_mi convert\n"
            "omarpn-cli --keys [1 2 enter 3 / ...]\n"
@@ -421,7 +429,7 @@ static bool help(const Backend &engine, QTextStream &out, QTextStream &errors, c
         out << op << ' ';
         width += op.size() + 1;
     }
-    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/ask QUESTION\n/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
+    out << "\n'cube(x)=x^3' define   3 cube   'cube(2)+1' eval\n<< 3 ^ >> 'cube' sto   3 cube   /help cube\n« → a b « a b - » » 'diff' sto   10 4 diff\n<< if dup 0 < then neg end >> 'positive' sto\niferr … then … [else …] end\ncase test then … end [default] end\nstart … next   start … increment step\nfor name … next   for name … increment step   while … repeat … end   do … until … end\n'name' sto   'name' rcl   'name' purg\nstack regs status vars\n/help [command]   /help sqrt   /run PATH   /full [N | stack | regs | vars | results]\n/import (matrix|vector|stats|object|session NAME) PATH\n/export (matrix|vector|stats|object NAME|session) PATH\n/ask QUESTION\n/llm status | usage | models | test | capabilities [test] | inspect [on|off] | retrieval status|build|rebuild|clear|probe|verify|repair|prune|test TEXT\n/config [list | get | set | unset | reset | reload | path | help]\n/session [list | new | use | - | copy | rename | delete | help]\n/results [N | text]   N result\n<< ... >> name sto   ...> /show /back /cancel\n/mode [rpn | alg | fun]\n/history [N] !! !42 !-3 !sin !?sqrt?\n/quit   Ctrl+D\n"
         << "Ctrl+R  " << QObject::tr("Search history backward") << '\n';
     return true;
 }
@@ -435,6 +443,7 @@ int main(int argc, char **argv) {
     QTextStream input(stdin), output(stdout), errors(stderr);
     auto raw = app.arguments().mid(1);
     if (raw.value(0) == "--keys") {
+        if (raw.contains("--mode") && (!raw.contains("--") || raw.indexOf("--mode") < raw.indexOf("--"))) return 1;
         raw.removeOne("--");
         return keySession(engine, raw.mid(1), input, output);
     }
@@ -524,7 +533,8 @@ int main(int argc, char **argv) {
             output << text << '\n';
         };
         if (options.retry) promptLine(QObject::tr("Invalid syntax"));
-        if (!message.isEmpty()) promptLine(message);
+        if (!options.notation.isEmpty()) promptLine("[" + options.notation.toUpper() + "] " + message);
+        else if (!message.isEmpty()) promptLine(message);
         if (!answer) promptLine(QObject::tr("Press Enter to continue"));
         output.flush();
         QString acknowledgement;
@@ -640,6 +650,15 @@ int main(int argc, char **argv) {
         errors << diagnostics.error(result.token.isEmpty() ? result.error : result.token + ": " + result.error) << Qt::endl;
         return false;
     };
+    auto evaluateBatch = [&](const QString &line) {
+        const auto mode = options.mode.value_or(EntryMode::Rpn);
+        if (mode == EntryMode::Rpn) return Terminal::evaluate(engine, line);
+        Terminal::Evaluation result;
+        result.token = line.isEmpty() ? "--mode " + Terminal::entryModes.key(mode) : line;
+        result.error = engine.expression(line, nullptr, mode == EntryMode::Functional
+            ? Backend::Syntax::Functional : Backend::Syntax::Algebraic);
+        return result;
+    };
     if (!scriptPath.isEmpty()) {
         // Parse each shell argument as one object, never as a command line.
         for (qsizetype i = 0; i < args.size(); ++i) {
@@ -653,15 +672,16 @@ int main(int argc, char **argv) {
         }
         if (!handle(Terminal::runScript(engine, scriptPath))) return 1;
     } else if (!args.isEmpty()) {
-        if (!handle(Terminal::evaluate(engine, args.join(' ')))) return 1;
+        if (!handle(evaluateBatch(args.join(' ')))) return 1;
     } else if (!interactive) {
         QString line;
         while (input.readLineInto(&line)) {
             line = line.trimmed();
-            if (!line.isEmpty() && !handle(Terminal::evaluate(engine, line))) return 1;
+            if (!line.isEmpty() && !handle(evaluateBatch(line))) return 1;
         }
     } else {
         Terminal::Workspace workspace(engine, config, output, errors, !noConfig && !noStartup, full);
+        if (options.mode) workspace.mode = *options.mode;
         auto &sessions = workspace.sessions;
         const auto &commands = sessions.history();
         if (!sessions.start(sessionName, fresh, [&](const QString &message, QString &answer) {
@@ -716,10 +736,20 @@ int main(int argc, char **argv) {
         QString line;
         while (true) {
             output.flush();
-            const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh);
+            const auto prompt = colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh,
+                                              workspace.modeLabel());
+            auto draftMode = workspace.mode;
+            CliEditor::setRecall([&](int offset, Terminal::Mode &mode) {
+                draftMode = offset < 0 ? workspace.mode : workspace.historyMode(commands.lines.size() - 1 - offset, workspace.mode);
+                mode = draftMode;
+                return colors.prompt(workspace.launch.prompt, sessions.name(), engine, fresh,
+                                     Terminal::entryModes.key(mode).toUpper());
+            });
             bool backspace = false;
             bool ask = false;
-            if (!readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask)) break;
+            const bool read = readCommand(line, backspace, prompt, colors.styledPrompt("...>"), output, ask, draftMode);
+            CliEditor::setRecall({});
+            if (!read) break;
             if (ask) {
                 if (line.trimmed().startsWith("/llm")) {
                     workspace.submit(line);
@@ -754,7 +784,7 @@ int main(int argc, char **argv) {
             screen.reset();
             const auto reply = line.isEmpty()
                 ? workspace.idle(backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
-                : workspace.submit(line);
+                : workspace.submit(line, draftMode);
             handle(reply.evaluation);
             if (reply.action == Terminal::Action::Quit) break;
             if (reply.action == Terminal::Action::Display) print(report, reply.stored, reply.level);

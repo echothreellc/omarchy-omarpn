@@ -1,6 +1,6 @@
 # Statistics
 
-[← Real vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
+[← Vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
 
 [Editing data in the TUI](#editing-data-in-the-tui) · [Desktop statistics menu](#desktop-statistics-menu) · [Correlation and covariance](#correlation-and-covariance) · [Linear regression and prediction](#linear-regression-and-prediction) · [Nonlinear fitting and model selection](#nonlinear-fitting-and-model-selection) · [Upper-tail probabilities](#upper-tail-probabilities)
 
@@ -114,10 +114,10 @@ independently. One column gives a scalar. Multiple columns give one vector
 in column order. For example, enter hours studied and exam scores.
 
 ```text
-omarpn> [[1 65][2 70][3 75][4 85][5 90]] stosig
-omarpn> mean
+RPN> [[1 65][2 70][3 75][4 85][5 90]] stosig
+RPN> mean
 X 1  [3 77]
-omarpn> median
+RPN> median
 Y 2  [3 77]
 X 1  [3 75]
 ```
@@ -147,9 +147,9 @@ With the default linear model, select hours studied first and exam score second.
 The two selectors are consumed. Each calculation pushes one scalar.
 
 ```text
-omarpn> clear 1 2 colsig corr
+RPN> clear 1 2 colsig corr
 X 1  0.9912407072
-omarpn> cov
+RPN> cov
 Y 2  0.9912407072
 X 1  16.25
 ```
@@ -179,13 +179,13 @@ The intercept b goes to level 2 and the slope m to level 1. Leave two free
 stack levels for the result. Use `linfit` to return to linear mode.
 
 ```text
-omarpn> [[1 65][2 70][3 75][4 85][5 90]] stosig
-omarpn> clear 1 2 colsig linfit lr
+RPN> [[1 65][2 70][3 75][4 85][5 90]] stosig
+RPN> clear 1 2 colsig linfit lr
 Y 2  57.5
 X 1  6.5
-omarpn> clear 6 predy
+RPN> clear 6 predy
 X 1  96.5
-omarpn> clear 77 predx
+RPN> clear 77 predx
 X 1  3
 ```
 
@@ -226,12 +226,12 @@ the calculation fail. Descriptive statistics always use the original data.
 For example, the following observations follow y = 3 × x².
 
 ```text
-omarpn> [[1 3][2 12][3 27]] stosig bestfit lr
+RPN> [[1 3][2 12][3 27]] stosig bestfit lr
 Y 2  3
 X 1  2
-omarpn> clear 4 predy
+RPN> clear 4 predy
 X 1  48
-omarpn> clear 48 predx
+RPN> clear 48 predx
 X 1  4
 ```
 
@@ -270,4 +270,4 @@ Student’s t test with 9 degrees of freedom and observed t = −2, use
 
 ---
 
-[← Real vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)
+[← Vectors and matrices](matrices.md) · [Manual](README.md) · [Variables, lists and strings →](objects.md)

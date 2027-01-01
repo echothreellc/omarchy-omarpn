@@ -51,7 +51,7 @@ QStringList Backend::tokenize(const QString &line, bool groupLists, QList<Source
     if (ranges) ranges->clear();
     qsizetype start = 0;
     // Keep quoted expressions together, including spaces in a program body.
-    static const QRegularExpression token(R"(\x22(?:[^\x22\\]|\\.)*+\x22(?=[\s{}]|$)|'[^']*'(?=[\s{}]|$)|[{}]|[^\s{}]+)");
+    static const QRegularExpression token(R"(\x22(?:[^\x22\\]|\\.)*+\x22(?=[\s{}]|$)|(?:fun)?'[^']*'(?=[\s{}]|$)|[{}]|[^\s{}]+)");
     QStringList words;
     auto matches = token.globalMatch(line);
     // Keep list contents opaque to program control flow and variable lookahead.
@@ -135,6 +135,7 @@ bool Backend::validProgram(const QString &source, int *at) {
         if (at) *at = i;
         const auto &word = words[i];
         if (word.startsWith('"') && !validString(word)) return false;
+        if (word.startsWith("fun'") && !validFunctional(word)) return false;
         if (word.startsWith('[')) {
             Value array;
             if (!parseArray(word, array)) return false;

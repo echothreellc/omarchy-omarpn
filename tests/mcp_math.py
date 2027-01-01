@@ -8,6 +8,7 @@ import sys
 from time import monotonic, sleep
 from types import SimpleNamespace
 
+import mcp_complex
 from mcp_approved import OPERATIONS, TOOLS
 from mcp_harness import client_for, invoke
 
@@ -27,11 +28,11 @@ def references():
 
 def baseline(call):
     tokens = ["1"] + ["1", "+"] * 63 + ["sqrt"]
-    assert call("calculate", tokens + ["sqrt"]*897)["error"]["code"] == "TOKEN_LIMIT"
+    assert call("calculate_rpn", tokens + ["sqrt"]*897)["error"]["code"] == "TOKEN_LIMIT"
     times = []
     for _ in range(20):
         start = monotonic()
-        assert call("calculate", tokens)["result"]["value"] == "8"
+        assert call("calculate_rpn", tokens)["result"]["value"] == "8"
         times.append(1000 * (monotonic() - start))
     print(f"128 tokens ms median={median(times):.2f} max={max(times):.2f}")
 
@@ -46,16 +47,50 @@ def verify(client):
         return data
 
     baseline(call)
+    mcp_complex.vectors(call)
+    mcp_complex.matrices(call)
+    mcp_complex.systems(call)
     def search(**args):
         return invoke(client, serial, "tools/call", name="list_operations",
                       arguments=args)["structuredContent"]
 
-    operations = search()["operations"]
+    catalog = search()
+    operations = catalog["operations"]
+    choices = catalog["notations"]
+    assert [c["tool"] for c in choices] == ["calculate_rpn", "calculate_algebraic", "calculate_functional"]
+    assert search(query="notation")["notations"] == choices
+    for choice in choices:
+        assert choice["use"]
+        example = invoke(client, serial, "tools/call", name=choice["tool"], arguments=choice["arguments"])
+        assert example["structuredContent"]["result"]["value"] == "5"
     tools = invoke(client, serial, "tools/list")["tools"]
     assert [tool["name"] for tool in tools] == TOOLS
     assert {op["tool"] for op in operations} == set(OPERATIONS)
     for tool in tools:
         name = tool["name"]
+        if name in ("calculate_algebraic", "calculate_functional"):
+            assert tool["inputSchema"]["required"] == ["expression"]
+            def expr(text, **kwargs):
+                args = dict(expression=text, **kwargs)
+                return invoke(client, serial, "tools/call", name=name, arguments=args)["structuredContent"]
+            if name == "calculate_functional":
+                assert expr("Sqrt[Power[3,2]+4^2]") == call("calculate_rpn", ["5"])
+                assert expr("Log[2,8]") == call("calculate_rpn", ["8", "2", "logx"])
+                assert expr("Sin[Pi/2]", angleUnit="rad") == call("calculate_rpn", ["1"])
+                assert not expr("Sin[90]", angleUnit="deg")["ok"]
+                assert not expr("1", tokens=["2"])["ok"]
+                for bad in ("Sin[0]", "Sqrt[9", "sqrt[9]", "Power[2]", "x", "f[1]", "Sqrt["*70+"1"+"]"*70):
+                    assert not expr(bad)["ok"], bad
+                continue
+            assert expr("sqrt(3^2+4^2)") == call("calculate_rpn", ["5"])
+            assert expr("-2^2") == call("calculate_rpn", ["-4"])
+            assert expr("sin(90)", angleUnit="deg") == call("calculate_rpn", ["1"])
+            for bad in ("sin(90)", "x", "foo(1)", "f(x)=x", "1/0", "dup", "1"*4097,
+                        "("*70 + "1" + ")"*70, "+".join(["1"]*513)):
+                assert not expr(bad)["ok"], bad
+            assert not expr("5", tokens=["1"])["ok"]
+            assert not expr("5", profile="Story")["ok"]
+            continue
         if name == "list_operations":
             continue
         assert [op["token"] for op in operations if op["tool"] == name] == OPERATIONS[name]
@@ -82,7 +117,7 @@ def verify(client):
         assert call(op["tool"], example, **args)["ok"]
 
     def scalar(text, **args):
-        return call("calculate", text.split(), **args)
+        return call("calculate_rpn", text.split(), **args)
 
     assert scalar("2 10 ^")["result"]["value"] == "1024"
     assert scalar("1 -4096 ^")["result"]["value"] == "1"
@@ -207,6 +242,11 @@ def verify(client):
 
     def matrix(*tokens):
         return call("calculate_matrix", list(tokens))
+
+    # The calculator accepts complex arrays. These MCP contracts remain real.
+    for cell in ("(3,4)", {"real": "3", "imaginary": "4"}):
+        assert not vector(["1", cell], "abs")["ok"]
+        assert not matrix([[cell]], "det")["ok"]
 
     left = [["1", "2", "3"], ["-4", "5", "6"]]
     right = [["2", "0"], ["0", "3"], ["1", "1"]]
@@ -341,8 +381,8 @@ def verify(client):
 
     # Maximal representative plans. No brittle machine-specific timing assertion.
     workloads = {
-        "power": ("calculate", ["1"] + ["4096", "^"]*63),
-        "trig": ("calculate", [large] + ["sin"]*127),
+        "power": ("calculate_rpn", ["1"] + ["4096", "^"]*63),
+        "trig": ("calculate_rpn", [large] + ["sin"]*127),
         "fraction": ("calculate_exact", [large] + [large, "*"]*3 + ["1", "-"]*12),
         "quantity": ("calculate_quantity", [q("1", "psi")] + [q("1", "kPa"), "convert"]*15),
         "vector": ("calculate_vector", [[large]*32, [large]*32, "dot"]),

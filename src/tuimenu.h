@@ -25,9 +25,9 @@ struct Menu {
     QStringList topic;
     QString filter;
     int selected = 0;
-    bool report = false;
+    bool report = false, editing = false;
 
-    void open(Page target, bool fromReport);
+    void open(Page target, bool fromReport, bool hasDraft = false);
     void search();
     void navigate(Key key, int height);
     QString title() const;

@@ -59,6 +59,10 @@ as `« → n « n sq » »`.
 
 ## Transfer limits
 
+For [interactive prompts](interactive.md), use `{ v }` for RPL validation.
+HP 48 transfers support `alg`, `alpha` (or `α`) and `v`. Functional literals are native to OmaRPN.
+The `fun`, `rpn` and `obj` prompt flags have no HP 48 equivalent and are rejected in lists.
+
 The translator supports the examples' arithmetic, stack, lists, strings,
 real decimal vectors and matrices on one line, array commands, control flow, name operations and display commands. Use spaces between
 tokens and ASCII letters and digits in names, starting with a letter.

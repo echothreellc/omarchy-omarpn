@@ -1,6 +1,9 @@
 #include <QSettings>
 #include <QScreen>
 #include <QStandardPaths>
+#ifdef Q_OS_IOS
+#include <QDir>
+#endif
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -22,6 +25,10 @@
 #endif
 #include "theme.h"
 #include "translator.h"
+
+#ifdef Q_OS_IOS
+void showIosCalculator(QQuickWindow *window);
+#endif
 
 int main(int argc, char *argv[]) {
 #ifdef Q_OS_MACOS
@@ -50,12 +57,19 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_IOS)
     auto refreshIcon = [&] { app.setWindowIcon(theme.windowIcon()); };
     QObject::connect(&theme, &Theme::changed, &app, refreshIcon);
     refreshIcon();
+#endif
     Backend backend;
     QObject::connect(&translator, &Translator::changed, &backend, &Backend::changed);
+#ifdef Q_OS_IOS
+    QSettings settings(QDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation))
+                           .filePath("session.ini"), QSettings::IniFormat);
+#else
     QSettings settings;
+#endif
     std::optional<DesktopSession> session;
     if (!qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT"))
         session.emplace(backend, settings);
@@ -66,17 +80,43 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("calculator", &calculator);
+#ifdef Q_OS_IOS
+    auto properties = session ? session->initialProperties({}) : QVariantMap{};
+    properties.insert("visible", false);
+    engine.setInitialProperties(properties);
+#elif defined(Q_OS_MACOS)
+    auto properties = session ? session->initialProperties(app.primaryScreen()->availableSize()) : QVariantMap{};
+    properties.insert("visible", false);
+    engine.setInitialProperties(properties);
+#else
     if (session)
         engine.setInitialProperties(session->initialProperties(app.primaryScreen()->availableSize()));
+#endif
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
     auto *desktop = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+#ifdef Q_OS_IOS
+    // UIKit chooses the active display when it connects the scene. Showing
+    // the Qt window earlier can attach it to the Duo's closed display.
+    const auto show = [&app, desktop] {
+        if (app.applicationState() != Qt::ApplicationActive || desktop->isVisible())
+            return;
+        showIosCalculator(desktop);
+    };
+    QObject::connect(&app, &QGuiApplication::applicationStateChanged, desktop, show, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(desktop, show, Qt::QueuedConnection);
+#elif defined(Q_OS_MACOS)
+    desktop->setProperty("windowActions", QVariant::fromValue<QObject *>(new MacWindowControls(*desktop)));
+    if (session) session->restoreWindowPosition(desktop);
+    desktop->show();
+    if (session) session->watchWindow(desktop);
+#else
 #ifdef Q_OS_LINUX
     if (app.platformName().startsWith("wayland") && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE")) {
         const auto hyprctl = QStandardPaths::findExecutable("hyprctl");
         if (!hyprctl.isEmpty()) {
-            desktop->setProperty("floatingWindow", QVariant::fromValue<QObject *>(new FloatingWindow(desktop, hyprctl)));
+            desktop->setProperty("windowActions", QVariant::fromValue<QObject *>(new FloatingWindow(desktop, hyprctl)));
             floatOnFirstFrame(desktop, hyprctl);
             if (session && !session->temporary())
                 watchFloatingSize(desktop, hyprctl, [&session](QSize size) { session->rememberSize(size); });
@@ -85,6 +125,7 @@ int main(int argc, char *argv[]) {
 #endif
     if (session)
         session->watchWindow(desktop);
+#endif
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

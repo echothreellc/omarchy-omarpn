@@ -315,8 +315,6 @@ int Screen::draftWidth() const {
     return qMax(2, COLS - 4);
 }
 
-int Screen::panelHeight() const { return qMax(1, LINES - 8); }
-
 int Screen::stackPageSize() const {
     // Leave at least six stack rows when showing the two-line stored preview.
     return pageSize(Page::None) - (LINES >= 15 ? 5 : 0);
@@ -470,7 +468,7 @@ void panel(const QStringList &lines, int top, bool border, int count = 7) {
 void indicators(const View &view, int row, int width) {
     // The longest fields are GRAD, DEC and 64 bit.
     const auto text = printable(QString(" %1  %2  %3 ")
-                                    .arg(view.angle, -4).arg(view.base, -3)
+                                    .arg(view.angle, -8).arg(view.base, -3)
                                     .arg(view.wordSize, 6));
     put(row, width - 2 - cells(text), text, cells(text), A_BOLD | COLOR_PAIR(3));
 }
@@ -635,6 +633,42 @@ static void drawHints(const QStringList &footer, int row = LINES - 1) {
     }
 }
 
+static QList<QStringList> browserHints(bool results) {
+    const auto edit = QObject::tr("Edit");
+    QStringList actions;
+    if (results)
+        actions << "Enter  " + QObject::tr("Recall") << "→  " + edit << QObject::tr("Space  Inspect");
+    else
+        actions << "Enter/→  " + edit;
+    actions << "Tab  " + (results ? QObject::tr("History") : QObject::tr("Results")) << QObject::tr("Esc  Back");
+    const QStringList secondary{"Ctrl+Y  " + QObject::tr("Copy"), "Alt+Y  " + QObject::tr("Expression"),
+                                "↑↓  " + QObject::tr("Scroll"), "Home  " + QObject::tr("Newest"),
+                                "End  " + QObject::tr("Oldest")};
+    QList<QStringList> rows;
+    // Keep related shortcuts together and leave room for at least one entry.
+    const int limit = qMax(1, LINES - 7);
+    for (const auto &group : {actions, secondary}) {
+        int used = 0;
+        for (const auto &hint : group) {
+            const int width = cells(printable(hint)) - 1; // drawHints uses one space after the key.
+            if ((!used || used + 3 + width > COLS - 2) && rows.size() < limit) {
+                rows.append(QStringList{});
+                used = 0;
+            }
+            rows.last().append(hint);
+            used += (used ? 3 : 0) + width;
+        }
+    }
+    return rows;
+}
+
+int Screen::panelHeight(bool browser) const {
+    if (!browser) return qMax(1, LINES - 8);
+    // Tab switches browsers without moving the filter or preview.
+    const int footer = qMax(browserHints(true).size(), browserHints(false).size());
+    return qMax(1, LINES - 6 - footer);
+}
+
 bool Screen::program(const Backend::ProgramDisplay &lcd, const QString &prompt,
                      const Draft *answer, bool overwrite, bool confirming) {
     if (pasting) return true;
@@ -778,7 +812,9 @@ QString valueType(const QVariantMap &fields, const View &view) {
     if (fields.contains("16")) return QObject::tr("Word") + "  " + view.base + "  " + view.wordSize;
     if (fields.contains("string")) return QObject::tr("String");
     if (fields.contains("program")) return QObject::tr("Program");
-    if (fields.contains("expression")) return QObject::tr("Expression");
+    if (fields.contains("expression"))
+        return fields.value("notation") == "FUN" ? QObject::tr("FUN expression · eval in radians")
+                                                 : QObject::tr("ALG expression · eval in session angle mode");
     return QObject::tr("Value");
 }
 
@@ -874,38 +910,45 @@ static void selectionMarker(int row, int width) {
 static void calculatorPanel(const Panel &panel, int height) {
     curs_set(0);
     const int width = COLS - 4;
-    put(0, 2, printable(panel.status), width, COLOR_PAIR(3) | A_BOLD);
+    const int top = panel.isBrowser() ? 0 : 1;
+    if (!panel.isBrowser()) put(0, 2, printable(panel.status), width, COLOR_PAIR(3) | A_BOLD);
     const int extra = panel.id == "Alt+S" ? qMin(3, height - 1) : 0;
     height -= extra;
-    frame(1, 0, height + 2, COLS, panel.title);
+    const int filterTop = top + height + 2;
+    frame(top, 0, filterTop - 1, COLS, panel.title);
     const int first = qMax(0, panel.selected - height + 1);
-    ScrollFrame{1, height + 2, 0, COLS - 1, 4 + cells(printable(panel.title))}.draw(first, panel.matches.size());
-    if (panel.matches.isEmpty()) put(2, 2, printable(QObject::tr("No matches")), width);
+    ScrollFrame{top, filterTop - 1, 0, COLS - 1, 4 + cells(printable(panel.title))}.draw(first, panel.matches.size());
+    if (panel.matches.isEmpty()) put(top + 1, 2, printable(QObject::tr("No matches")), width);
     int column = 7;
     for (int i = first; i < first + height && i < panel.matches.size(); ++i)
         column = qMax(column, cells(printable(panel.matches[i].key)) + 2);
     column = qMin(column, width / 2);
     for (int i = first; i < first + height && i < panel.matches.size(); ++i) {
         const auto &item = panel.matches[i];
-        const int row = i - first + 2;
+        const int row = top + 1 + i - first;
         const bool active = i == panel.selected;
         if (active) selectionMarker(row, width);
         put(row, 4, printable(item.key), column - 1, active ? A_REVERSE : COLOR_PAIR(3));
         put(row, 4 + column, printable(item.label), width - column - 2, active ? A_REVERSE : A_NORMAL);
     }
-    frame(LINES - 5 - extra, 0, LINES - 2, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
+    frame(filterTop, 0, filterTop + 3 + extra, COLS, panel.searchable ? QObject::tr("Type to filter") : QString());
     const auto line = panel.searchable ? "/ " + panel.filter :
                       panel.matches.isEmpty() ? QString() : panel.current().label;
     if (panel.searchable && cells(printable(line)) > width) {
         // Keep the end of the filter visible, even when it includes wide characters.
         Draft filter;
         filter.set(panel.filter);
-        inputLine(LINES - 4 - extra, filter, L"/");
-    } else put(LINES - 4 - extra, 2, printable(line), width);
+        inputLine(filterTop + 1, filter, L"/");
+    } else put(filterTop + 1, 2, printable(line), width);
     const auto details = panel.preview.split('\n');
     for (int i = 0; i <= extra; ++i)
-        put(LINES - 3 - extra + i, 2, printable(details.value(i)), width,
+        put(filterTop + 2 + i, 2, printable(details.value(i)), width,
             i ? A_NORMAL : COLOR_PAIR(panel.invalid ? 4 : 2) | A_BOLD);
+    if (panel.isBrowser()) {
+        int row = filterTop + 4;
+        for (const auto &hints : browserHints(panel.id == "Alt+R")) drawHints(hints, row++);
+        return;
+    }
     QStringList hints{QObject::tr("Esc  Back")};
     if (panel.id == "Alt+P" && panel.tab) {
         QStringList actions{"Tab  " + QObject::tr("Back")};
@@ -978,8 +1021,8 @@ static int tokenStyle(Terminal::Role role) {
     return A_NORMAL;
 }
 
-static std::vector<int> draftStyles(const Draft &draft, const Backend &engine) {
-    const auto spans = Terminal::classify(engine, QString::fromStdWString(draft.text));
+static std::vector<int> draftStyles(const Draft &draft, const Backend &engine, Terminal::Mode mode = Terminal::Mode::Rpn) {
+    const auto spans = Terminal::classify(engine, QString::fromStdWString(draft.text), mode);
     std::vector<int> styles(draft.text.size(), A_NORMAL);
     // QString indexes UTF-16 units. The draft indexes Unicode characters,
     // and only the final drawing step counts terminal cells.
@@ -1216,6 +1259,7 @@ static QString commandLabel(const QString &command) {
     if (command == "/ask") return askHelp().note;
     if (command == "/llm") return QObject::tr("Inspect model settings and session usage.");
     if (command == "/config") return QObject::tr("Manage terminal preferences.");
+    if (command == "/mode") return commandHelp(command).note;
     if (command == "/full") return QObject::tr("Show stored precision");
     if (command == "/help") return QObject::tr("Browse help");
     if (command == "/history") return QObject::tr("Command history");
@@ -1352,7 +1396,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         return finish();
     }
     if (!view.inspector && !view.panel.id.isEmpty()) {
-        calculatorPanel(view.panel, panelHeight());
+        calculatorPanel(view.panel, panelHeight(view.panel.isBrowser()));
         return finish();
     }
     if (view.menu.page != Page::None) {
@@ -1431,7 +1475,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
     if (view.search) {
         const auto &search = *view.search;
         if (boxed) frame(top - 2 - extra, 0, top + 1, COLS, QObject::tr("History"));
-        const auto line = search.index < 0 ? QObject::tr("No matches") : search.match;
+        const auto line = search.index < 0 ? QObject::tr("No matches") : search.label;
         auto text = printable(line);
         for (int row = top - 1 - extra; row < top; ++row) {
             size_t end = 0;
@@ -1469,6 +1513,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
                          : !modelMenu.isEmpty() ? modelMenu
                          : view.palette == View::Sessions ? QObject::tr("Sessions")
                          : view.palette == View::SessionCommands ? QObject::tr("Session commands")
+                         : view.palette == View::EntryModes ? QObject::tr("Entry modes")
                          : view.palette == View::FullTargets ? QObject::tr("Full precision")
                          : view.palette == View::HelpTopics ? QObject::tr("Help topics")
                          : view.palette == View::Files || view.palette == View::Transfer ? QObject::tr("Files")
@@ -1488,11 +1533,13 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
             const auto name = printable(candidate);
             const bool help = view.palette == View::HelpTopics;
             const bool setting = view.palette == View::ConfigKeys || view.palette == View::ConfigSet;
-            const bool describe = setting || help || !modelMenu.isEmpty() || view.palette == View::Commands;
-            const int column = qMax(15, 6 + cells(name));
+            const bool mode = view.palette == View::EntryModes;
+            const bool describe = mode || setting || help || !modelMenu.isEmpty() || view.palette == View::Commands;
+            const int column = qMax(mode ? 9 : 15, 6 + cells(name));
             put(row, 4, name, width - 4, style);
             if (describe && column < width - 1) {
-                const auto summary = setting ? Terminal::Config::registry().value(candidate).range
+                const auto summary = mode ? Terminal::modeDescription(candidate)
+                                   : setting ? Terminal::Config::registry().value(candidate).range
                                    : help ? topicSummary(engine, candidate)
                                    : !modelMenu.isEmpty() ? Terminal::modelCommandLabel(modelMenu + " " + candidate)
                                    : commandLabel(candidate);
@@ -1519,7 +1566,7 @@ bool Screen::draw(View &view, const Draft &draft, const Backend &engine, bool qu
         // Only the fixed slash command is syntax. Never tokenize the private draft.
         styles.resize(draft.text.size(), A_NORMAL);
         std::fill_n(styles.begin(), std::min(draft.text.find(L' '), styles.size()), tokenStyle(Terminal::Role::Command));
-    } else if (highlightInput) styles = draftStyles(draft, engine);
+    } else if (highlightInput) styles = draftStyles(draft, engine, view.notation);
     drawDraft(draft, layout, top, height, styles);
     return finish();
 }

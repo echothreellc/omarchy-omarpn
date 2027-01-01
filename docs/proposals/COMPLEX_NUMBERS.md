@@ -12,13 +12,13 @@ Multiplying by the imaginary unit rotates a point 90° counterclockwise
 around the origin. Start at 3 + 4i and take two turns.
 
 ```text
-omarpn> (3,4)
+RPN> (3,4)
 X 1  (3,4)
-omarpn> (0,1) *
+RPN> (0,1) *
 X 1  (-4,3)
-omarpn> (0,1) *
+RPN> (0,1) *
 X 1  (-3,-4)
-omarpn> abs
+RPN> abs
 X 1  5
 ```
 
@@ -198,5 +198,5 @@ that errors preserve the stack, unfinished input, memory and undo history.
 Run the engine suite and coverage checks for each implementation phase.
 
 See [Phase 8 of the array proposal](VECTORS_AND_MATRICES.md#8-complex-vectors-and-matrices)
-for complex vectors and matrices. Specify conjugate transpose and inner-product behavior
-before extending array commands. Keep the initial statistics dataset real.
+for complex vectors and matrices. DOT is bilinear, TRN takes the conjugate
+transpose and ΣDAT remains real. See the [GX checks](VECTORS_AND_MATRICES.md#hp-48gx-checks).

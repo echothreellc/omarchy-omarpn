@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QPalette>
 #include <QProcess>
 #include <QSettings>
 #include <QQmlApplicationEngine>
@@ -16,6 +17,7 @@
 #include <QQuickWindow>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -186,6 +188,73 @@ private slots:
     void init() { QLocale::setDefault(QLocale::c()); }
 
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void personalityEquivalence() {
+        Backend rpn, alg, fun;
+        for (auto *b : {&rpn, &alg, &fun}) b->configure("significant", 3);
+        rpn.press("paste", "1");
+        rpn.press("paste", "3");
+        rpn.press("/");
+        QCOMPARE(alg.expression("1/3"), QString());
+        QCOMPARE(fun.expression("1/3", nullptr, Backend::Syntax::Functional), QString());
+        QCOMPARE(alg.rows(true), rpn.rows(true));
+        QCOMPARE(fun.rows(true), rpn.rows(true));
+        QCOMPARE(fun.expression("1/0"), QString("Division by zero"));
+        QCOMPARE(fun.error(), QString("Division by zero"));
+        QCOMPARE(fun.expression("1+1"), QString());
+        QVERIFY(fun.error().isEmpty());
+    }
+
+    void functionalExpressions() {
+        Backend b;
+        const auto fun = Backend::Syntax::Functional;
+        const auto run = [&](const QString &text) { return b.expression(text, nullptr, fun); };
+        QCOMPARE(run("Sqrt[Power[3,2]+4^2]"), QString());
+        QCOMPARE(b.rows().last(), "5");
+        QCOMPARE(run("Log[1+1,Power[2,10]]"), QString());
+        QCOMPARE(b.rows().last(), "10");
+        QCOMPARE(run("Sin[Pi/2]+Log[E]+Factorial[4]"), QString());
+        QCOMPARE(b.rows().last(), "26");
+        QVERIFY(b.degrees());
+        const auto saved = b.saveWithHistory();
+        for (const auto &bad : {"Log[1,8]", "sqrt[9]", "Sqrt(9)", "Sqrt[]", "Power[3]",
+                                "2 Pi", "Sin[Pi", "Sin[0,1]", "f(x)=x", "Sqrt[-1]"})
+            QVERIFY2(!run(bad).isEmpty(), bad);
+        QCOMPARE(b.saveWithHistory(), saved);
+        QCOMPARE(Backend::expressionTokens("Log[2,8]", fun), QStringList({"8", "2", "logx"}));
+        QVERIFY(Backend::algebraFunctions(fun).contains("Power"));
+    }
+
+    void compiledExpressions() {
+        QCOMPARE(Backend::expressionTokens("sq(3)+4"), QStringList({"3", "square", "4", "+"}));
+        for (const auto &bad : {"x", "f(x)=x", "f(1)", "((2"})
+            QVERIFY(Backend::expressionTokens(bad).isEmpty());
+    }
+
+    void directExpression() {
+        Backend b;
+        b.press("paste", "7");
+        QCOMPARE(b.expression("sqrt(3^2+4^2)"), QString());
+        QCOMPARE(b.rows(), QStringList({"7", "5"}));
+        b.press("undo");
+        QCOMPARE(b.rows(), QStringList{"7"});
+        const auto saved = b.saveWithHistory();
+        Backend::SourceRange at{};
+        QVERIFY(!b.expression("2+1/0", &at).isEmpty());
+        QCOMPARE(at.start, 3);
+        for (const auto &bad : {"", "2+", "f(x)=x", "3 4 +", "unknown"})
+            QVERIFY(!b.expression(bad).isEmpty());
+        QCOMPARE(saved, b.saveWithHistory());
+        b.press("redo");
+        b.press("lastx");
+        QCOMPARE(b.rows().last(), "7");
+        QCOMPARE(b.expression("-2^2+2^3^2"), QString());
+        QCOMPARE(b.rows().last(), "508");
+        while (b.rows().size() < 99) b.press("dup");
+        QCOMPARE(b.expression("root(81,2)"), QString());
+        QCOMPARE(b.rows().last(), "9");
+        QVERIFY(!b.expression("1").isEmpty());
+    }
+
     void restrictedAcceptance() {
         using namespace Restricted;
         Backend b;
@@ -1525,6 +1594,25 @@ private slots:
 
     // HP 48G User's Guide 12-13–14, MTH CMPL. ASCII arrows are OmaRPN aliases.
     // HP 48G User's Guide 14-2. Exact rational cells are an OmaRPN extension.
+    void complexArrays() {
+        Backend b;
+        b.press("paste", "[[1 (3,4)]]");
+        QCOMPARE(b.press("copy").copyText, "[[(1,0) (3,4)]]");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        QCOMPARE(restored.rows(true), b.rows(true));
+        const auto before = b.saveWithHistory();
+        b.press("stosig");
+        QCOMPARE(b.error(), "Invalid number");
+        QCOMPARE(b.saveWithHistory(), before);
+        b.press("paste", "{1 1}");
+        b.press("get");
+        QCOMPARE(b.rows().last(), "(1,0)");
+        b.press("undo");
+        b.press("redo");
+        QCOMPARE(b.rows().last(), "(1,0)");
+    }
+
     void realArrays() {
         Backend b;
         b.configure("significant", 2);
@@ -1667,7 +1755,7 @@ private slots:
         fail("1", "2", "cross", "Invalid number");
         fail("2", "[1 2]", "/", "Invalid number");
         fail("[1]", "3_m", "*", "Invalid number");
-        fail("[1]", "(1,2)", "*", "Invalid number");
+        fail("[1]", "1_m", "*", "Invalid number");
         fail("[1]", "0", "/", "Division by zero");
         fail("[1 9e10000]", "2", "*", "Numeric overflow");
         fail("[1e-10000]", "[0.01]", "dot", "Numeric underflow");
@@ -1994,14 +2082,17 @@ private slots:
         };
         fail({"[[1 2]]"}, "lu", "Invalid array dimensions");
         fail({"[[0 1][0 2]]"}, "lu", "Singular matrix");
+        fail({"[[0 (1,1)][0 2]]"}, "lu", "Singular matrix");
+        fail({"[[(0,1) 1][(0,2) 2]]"}, "inv", "Singular matrix");
+        fail({"[(1,0)]", "[[0]]"}, "/", "Singular matrix");
+        fail({"[[(1,0)]]"}, "rank", "Invalid number");
         fail({"[[9e10000][9e10000]]"}, "qr", "Numeric overflow");
         fail({"<< {1 33} 1 con qr >>"}, "eval", "Invalid array dimensions");
         fail({"<< {33 1} 1 con lq >>"}, "eval", "Invalid array dimensions");
         fail({"<< {1 33} 1 con svd >>"}, "eval", "Invalid array dimensions");
         fail({"[[9e10000 9e10000]]"}, "svd", "Numeric overflow");
         for (auto op : {"egv", "egvl"}) {
-            fail({"[[0 -1][1 0]]"}, op, "Complex eigenvalues");
-            fail({"[[1 1e-600][-1e-600 1]]"}, op, "Complex eigenvalues");
+            fail({"[[(9e10000,0) 9e10000][9e10000 9e10000]]"}, op, "Numeric overflow");
             fail({"[[9e10000 9e10000][9e10000 9e10000]]"}, op, "Numeric overflow");
         }
         for (auto op : {"schur", "egv", "egvl"})
@@ -2036,7 +2127,7 @@ private slots:
         fail({"33"}, "idn", "Invalid array dimensions");
         for (auto shape : {"{}", "{1 2 3}", "{0}", "{1.5 2}", "{1_m}", "{2147483647 2}"})
             fail({shape, "1"}, "con", "Invalid array dimensions");
-        fail({"{1}", "(1,2)"}, "con", "Invalid number");
+        fail({"{1}", "1_m"}, "con", "Invalid number");
         fail({"[[1 2]]", "[[1][2]]"}, "+", "Invalid array dimensions");
         fail({"[[1 2]]", "[1]"}, "*", "Invalid array dimensions");
         fail({"[[1 2]]", "[1 2]"}, "+", "Invalid number");
@@ -2228,7 +2319,7 @@ private slots:
         b.press("7");
         const auto before = b.saveWithHistory();
         for (auto bad : {"[", "[]", "[[]]", "[[1 2]", "[[1] 2]", "[1 [2]]", "[[1][2 3]]",
-                         "[[[1]]]", "[clear]", "[#Fh]", "[1_m]", "[(1,2)]", "[1/0]", "[π/2]"}) {
+                         "[[[1]]]", "[clear]", "[#Fh]", "[1_m]", "[(1,)]", "[1/0]", "[π/2]"}) {
             b.press("paste", bad);
             QCOMPARE(b.error(), "Invalid array");
             QCOMPARE(b.saveWithHistory(), before);
@@ -2830,7 +2921,7 @@ private slots:
         QCOMPARE(b.error(), QString());
         QCOMPARE(initial, QStringList({"😀bc", "1)", "if 1"}));
         QCOMPARE(seen.first().cursor, 1);
-        QVERIFY(seen.first().overwrite && seen.first().algebraic && seen.first().alpha);
+        QVERIFY(seen.first().overwrite && seen.first().notation == "alg" && seen.first().alpha);
         QVERIFY(seen.first().verify && !seen.first().retry);
         QVERIFY(seen.last().retry);
         QCOMPARE(seen.last().cursor, -1);
@@ -2856,9 +2947,37 @@ private slots:
         run("{ { 2 2 } \"abcdefghijklmnopqrstuvwx\" }", 23, false);
         run("{ { 1 0 } \"abc\" }", 3, false);
         run("{ v }", -1, false);
+        run("{ rpn v }", -1, false);
+        QCOMPARE(seen.last().notation, "rpn");
+        run("{ fun }", -1, false); // Without V even non-expression text is accepted.
+        QCOMPARE(seen.last().notation, "fun");
+
+        auto verify = [&](const QString &flags, const QString &invalid, const QString &valid) {
+            b.press("clear");
+            b.press("paste", "\"Formula\"");
+            b.press("paste", flags);
+            Backend restored;
+            const auto saved = b.saveWithHistory();
+            QVERIFY(restored.restore(saved));
+            QCOMPARE(restored.rows(), b.rows());
+            replies = {invalid, valid};
+            b.press("input");
+            QCOMPARE(b.error(), QString());
+            QVERIFY(replies.isEmpty() && seen.last().retry);
+            QCOMPARE(initial.last(), invalid);
+            QCOMPARE(b.rows(), QStringList{"\"" + valid + "\""});
+            QCOMPARE(b.undoDepth(), restored.undoDepth() + 1);
+            b.press("undo");
+            QCOMPARE(b.rows(), restored.rows());
+        };
+        verify("{ v alg }", "sqrt(", "sqrt(9)+1/0");
+        verify("{ fun alpha v }", "sqrt[4]", "  Sqrt[-1]  ");
+        verify("{ v fun }", "1 2 +", "Log[2,8]");
+        verify("{ rpn v }", "1)", "1 0 /");
+        QVERIFY(b.degrees());
         b.press("clear");
         b.press("paste", "\"Question\"");
-        for (const auto &list : {"{ }", "{ 2 3 }", "{ \"a\" \"b\" }", "{ { 0 1 } }",
+        for (const auto &list : {"{ alg fun }", "{ rpn alg }", "{ fun rpn }", "{ }", "{ 2 3 }", "{ \"a\" \"b\" }", "{ { 0 1 } }",
                                  "{ { 2 } }", "{ { 1 -2 } }", "{ 1.25 }", "{ 1_m }"}) {
             b.press("paste", list);
             const auto saved = b.saveWithHistory();
@@ -2877,6 +2996,82 @@ private slots:
         b.press("input");
         QCOMPARE(b.error(), "Invalid string");
         QCOMPARE(b.saveWithHistory(), saved);
+    }
+
+    // HP 48G Advanced User's Reference 3-154–156 specifies string replies.
+    // The list-local obj flag explicitly requests an OmaRPN executable object.
+    void inputObjects() {
+        Backend b;
+        QStringList replies;
+        int prompts = 0;
+        bool retried = false;
+        b.setProgramPrompt([&](const QString &, QString *answer, const Backend::InputOptions &options) {
+            ++prompts;
+            retried = options.retry;
+            if (replies.isEmpty()) return false;
+            *answer = replies.takeFirst();
+            return true;
+        });
+        auto ask = [&](const QString &flags, const QStringList &answers) {
+            replies = answers;
+            b.press("paste", "\"Formula?\"");
+            b.press("paste", flags);
+            b.press("input");
+        };
+        ask("{ v obj fun }", {"sqrt[9]", "Sin[Pi / 2]"});
+        QCOMPARE(b.error(), QString());
+        QVERIFY(retried && prompts == 2);
+        QCOMPARE(b.rows(), QStringList{"fun'Sin[Pi / 2]'"});
+        QCOMPARE(b.inspectLevel(1).value("expression").toString(), b.rows().last());
+        QCOMPARE(b.inspectLevel(1).value("notation").toString(), QString("FUN"));
+        b.press("undo");
+        b.press("redo");
+        QCOMPARE(prompts, 2);
+        b.press("sto", "formula");
+        Backend restored;
+        QVERIFY(restored.restore(b.saveWithHistory()));
+        restored.press("rcl", "formula");
+        QCOMPARE(restored.rows().last(), "fun'Sin[Pi / 2]'");
+        restored.press("eval");
+        QCOMPARE(restored.rows().last(), "1");
+        QVERIFY(restored.degrees());
+        restored.debugCall("formula", [](const Backend &, Backend::DebugEvent, const auto &, const QString &, bool) {
+            return true;
+        });
+        QCOMPARE(restored.error(), QString());
+        QCOMPARE(restored.rows(), QStringList({"1", "1"}));
+        ask("{ alg v obj }", {"3 4 +", "sqrt(25)"});
+        QVERIFY(retried);
+        QCOMPARE(b.rows().last(), "'sqrt(25)'");
+        b.press("eval");
+        QCOMPARE(b.rows().last(), "5");
+        ask("{ rpn v obj }", {"1)", "3 4 +"});
+        QVERIFY(retried);
+        QCOMPARE(b.rows().last(), "<< 3 4 + >>");
+        b.press("eval");
+        QCOMPARE(b.rows().last(), "7");
+        ask("{ obj }", {"« 2 * »"});
+        b.press("eval");
+        QCOMPARE(b.rows().last(), "14");
+        ask("{ fun obj }", {"fun'Sqrt[-1]'"});
+        const auto saved = b.saveWithHistory();
+        b.press("eval");
+        QVERIFY(!b.error().isEmpty() && b.degrees());
+        QCOMPARE(b.saveWithHistory(), saved);
+        b.press("paste", "\"Formula?\"");
+        b.press("paste", "{ fun obj }");
+        const auto invalid = b.saveWithHistory();
+        replies = {"Sqrt["};
+        b.press("input");
+        QCOMPARE(b.error(), "Invalid syntax");
+        QCOMPARE(b.saveWithHistory(), invalid);
+        QVERIFY(!b.validLiteral("fun'sqrt[2]'"));
+        QVERIFY(!b.validLiteral("<< fun'Sqrt[]' >>"));
+        QVERIFY(b.validLiteral("fun'Sqrt[3^2 + 4^2]'"));
+        b.press("clear");
+        b.press("paste", "fun'Power[2,3]'");
+        b.press("eval");
+        QCOMPARE(b.rows(), QStringList{"8"});
     }
 
     void promptErrors() {
@@ -4423,6 +4618,33 @@ private slots:
         QVERIFY(restored.results().isEmpty());
     }
 
+    void resultNotationRoundTrip() {
+        Backend b;
+        b.press("paste", "5");
+        b.recordResult("legacy");
+        Backend loaded;
+        QVERIFY(loaded.restore(b.saveWithHistory()));
+        QVERIFY(!loaded.results().first().mode);
+        loaded.recordResult("25 sqrt", EntryMode::Rpn);
+        loaded.recordResult("remove", EntryMode::Algebraic);
+        loaded.recordResult("sqrt(25)", EntryMode::Algebraic);
+        loaded.recordResult("Sqrt[25]", EntryMode::Functional);
+        QVERIFY(loaded.deleteResult(3));
+        const auto saved = loaded.saveWithHistory();
+        QVERIFY(b.restore(saved));
+        const auto rows = b.results(true);
+        QCOMPARE(rows.size(), 4);
+        QVERIFY(!rows[0].mode);
+        QVERIFY(rows[1].mode == EntryMode::Rpn);
+        QCOMPARE(rows[2].number, 4u);
+        QVERIFY(rows[2].mode == EntryMode::Algebraic);
+        QVERIFY(rows[3].mode == EntryMode::Functional);
+        auto invalid = legacyPayload(saved);
+        invalid.back() = char(4);
+        QVERIFY(!b.restore(invalid));
+        QCOMPARE(b.saveWithHistory(), saved);
+    }
+
     void deleteSavedResult() {
         Backend b;
         b.press("paste", "1/3_m");
@@ -5713,6 +5935,93 @@ private slots:
         QVERIFY(!session.initialProperties(screen).contains("restoredSize"));
     }
 
+#ifdef Q_OS_MACOS
+    void macDesktopWindowPosition() {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const QString path = home.filePath("window.plist");
+        const auto *screen = QGuiApplication::primaryScreen();
+        QVERIFY(screen);
+        const QRect available = screen->availableGeometry();
+        const QSize size(292, 440);
+        const QPoint position = available.topLeft() + QPoint(60, 55);
+        Backend backend;
+        {
+            QSettings settings(path, QSettings::NativeFormat);
+            DesktopSession session(backend, settings);
+            QVERIFY(!session.temporary());
+            QQuickWindow window;
+            window.resize(size);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            session.watchWindow(&window);
+            window.setFramePosition(position);
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowPosition").toPoint(), position, 5000);
+            QCOMPARE(window.size(), size);
+
+            window.showMaximized();
+            QTRY_COMPARE(window.windowState(), Qt::WindowMaximized);
+            backend.press("2");
+            QTRY_COMPARE_WITH_TIMEOUT(settings.value("session").toByteArray(), backend.saveWithHistory(), 5000);
+            QCOMPARE(settings.value("windowPosition").toPoint(), position);
+        }
+
+        QSettings settings(path, QSettings::NativeFormat);
+        DesktopSession session(backend, settings);
+        QVERIFY(!session.temporary());
+        Theme theme(home.path());
+        Translator translator(home.filePath("language"));
+        CalculatorView calculator(backend);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("calculator", &calculator);
+        auto properties = session.initialProperties(available.size());
+        properties.insert("visible", false);
+        engine.setInitialProperties(properties);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *restored = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(restored);
+        restored->setProperty("windowActions", QVariant::fromValue<QObject *>(new MacWindowControls(*restored)));
+        session.restoreWindowPosition(restored);
+        restored->show();
+        QVERIFY(QTest::qWaitForWindowExposed(restored));
+        QCOMPARE(restored->framePosition(), position);
+        QCOMPARE(restored->size(), size);
+
+        session.watchWindow(restored);
+        restored->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(restored));
+        const QByteArray beforeReset = backend.saveWithHistory();
+        QTest::keyClick(restored, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE(restored->size(), QSize(416, 620));
+        const QPoint centerOffset = restored->frameGeometry().center() - available.center();
+        QVERIFY(qAbs(centerOffset.x()) <= 1);
+        QVERIFY(qAbs(centerOffset.y()) <= 1);
+        QCOMPARE(backend.saveWithHistory(), beforeReset);
+        QTRY_COMPARE_WITH_TIMEOUT(settings.value("windowPosition").toPoint(), restored->framePosition(), 5000);
+
+        Backend other;
+        DesktopSession copy(other, settings);
+        QVERIFY(copy.temporary());
+        QQuickWindow temporary;
+        temporary.resize(size);
+        copy.restoreWindowPosition(&temporary);
+        QCOMPARE(temporary.handle(), nullptr);
+
+        const QPoint offScreen(-100000, -100000);
+        settings.setValue("windowPosition", offScreen);
+        QQuickWindow fallback;
+        fallback.resize(size);
+        session.restoreWindowPosition(&fallback);
+        QCOMPARE(fallback.handle(), nullptr);
+        fallback.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&fallback));
+        QVERIFY(available.contains(fallback.framePosition()));
+    }
+#endif
+
     void desktopVariablePersistence() {
         QTemporaryDir home;
         QVERIFY(home.isValid());
@@ -6120,6 +6429,16 @@ private slots:
         QCOMPARE(theme.radius(), 0);
     }
 
+#ifdef Q_OS_MACOS
+    void macThemeUsesBundledAccent() {
+        const Theme theme;
+        QCOMPARE(theme.accent(), QColor("#65d5e8"));
+        QCOMPARE(theme.accentText(), theme.light() ? QColor("#006c75") : theme.accent());
+        QCOMPARE(theme.accentForeground(), QColor(Qt::black));
+        QCOMPARE(theme.background(), QGuiApplication::palette().color(QPalette::Window));
+    }
+#endif
+
     void themeReadsThePalette() {
         QTemporaryDir dir;
         QVERIFY(QDir(dir.path()).mkpath("theme"));
@@ -6132,6 +6451,7 @@ private slots:
 
         Theme theme(dir.path());
         QCOMPARE(theme.accent(), QColor("#112233"));
+        QCOMPARE(theme.accentText(), theme.accent());
         QCOMPARE(theme.accentForeground(), QColor("white"));
         QCOMPARE(theme.background(), QColor("#fafafa"));
         QCOMPARE(theme.foreground(), QColor("#202020"));
@@ -6358,6 +6678,7 @@ private slots:
         QCOMPARE(b.inspectLevel(1)["string"].toString(), QString(R"("a.b")"));
         push("'2+3'");
         QCOMPARE(b.inspectLevel(1)["expression"].toString(), QString("'2+3'"));
+        QCOMPARE(b.inspectLevel(1).value("notation").toString(), QString("ALG"));
         push("« 2 sq »");
         QCOMPARE(b.inspectLevel(1)["program"].toString(), b.rows(true).last());
         push("{ }");
@@ -6619,6 +6940,65 @@ private slots:
         QCOMPARE(b.press("copy").copyText, "[[1/3 2][7/9 5]]");
     }
 
+    void foldableWindow() {
+        QTemporaryDir dir;
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend backend;
+        CalculatorView calculator(backend);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("calculator", &calculator);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *stack = item(window->contentItem(), "stackPanel");
+        auto *keypad = item(window->contentItem(), "keypadPanel");
+        QVERIFY(stack && keypad);
+        auto *levels = item(stack, "stack");
+        QVERIFY(levels);
+        auto bounds = [](QQuickItem *panel) { return panel->mapRectToScene(panel->boundingRect()); };
+        auto tap = [&](const QString &name) {
+            auto *key = item(keypad, name);
+            QVERIFY(key);
+            QTest::mouseClick(window, Qt::LeftButton, {}, key->mapToScene(key->boundingRect().center()).toPoint());
+        };
+
+        window->resize(364, 660);
+        QTRY_VERIFY(bounds(stack).bottom() < bounds(keypad).top());
+        QCOMPARE(bounds(stack).left(), bounds(keypad).left());
+        tap("3");
+        tap("enter");
+
+        window->resize(910, 660);
+        QVERIFY(window->setProperty("displayFold", QRectF(435, 0, 40, 660)));
+        QTRY_VERIFY(bounds(stack).right() < 435 && bounds(keypad).left() > 475);
+        QTRY_COMPARE(bounds(keypad).top(), bounds(stack).top());
+        QTRY_COMPARE(bounds(keypad).bottom(), bounds(stack).bottom());
+        QCOMPARE(levels->property("rowScale").toReal(), 2 * window->property("uiScale").toReal());
+        QCOMPARE(levels->property("capacity").toInt(),
+                 int(levels->property("availableHeight").toReal() /
+                     (2 * window->property("stackRowHeight").toReal() * window->property("uiScale").toReal())));
+        tap("4");
+
+        window->resize(650, 930);
+        QVERIFY(window->setProperty("displayFold", QRectF(0, 445, 650, 40)));
+        QTRY_VERIFY(bounds(stack).bottom() < 445 && bounds(keypad).top() > 485);
+        QTRY_COMPARE(window->height() - bounds(keypad).bottom(), bounds(stack).top());
+        QCOMPARE(levels->property("rowScale").toReal(), window->property("uiScale").toReal());
+        tap("+");
+        QCOMPARE(backend.rows(), QStringList{"7"});
+
+        window->resize(364, 660);
+        QVERIFY(window->setProperty("displayFold", QRectF()));
+        QTRY_VERIFY(bounds(stack).bottom() < bounds(keypad).top());
+        QCOMPARE(bounds(stack).left(), bounds(keypad).left());
+        QCOMPARE(backend.rows(), QStringList{"7"});
+    }
+
     void matrixWindow_data() {
         QTest::addColumn<QSize>("size");
         QTest::addColumn<bool>("light");
@@ -6723,6 +7103,16 @@ private slots:
         QTRY_VERIFY(!menu->property("visible").toBool());
         QCOMPARE(b.rows(true), QStringList{"[[1 2][3 4]]"});
         QTRY_COMPARE(item(stack, "stack-value-0")->property("text").toString(), "[[1 2] \n [3 4]]");
+        QTest::keyClick(window, Qt::Key_F7);
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_E);
+        QGuiApplication::clipboard()->setText("(1.25,-2)");
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QTRY_COMPARE(field->property("text").toString(), "(1.25,-2)");
+        click("matrix-ok");
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(b.rows(true).last(), "[[(1.25,-2) (2,0)][(3,0) (4,0)]]");
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
         const auto before = b.saveWithHistory();
         QTest::keyClick(window, Qt::Key_F7);
         QTRY_VERIFY(menu->property("opened").toBool());

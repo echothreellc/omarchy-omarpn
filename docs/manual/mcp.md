@@ -5,9 +5,20 @@
 `omarpn-mcp` ships in the default Linux build and can be [built on Apple silicon](macos.md#native-mcp). It runs independently of the
 desktop and terminal sessions. All tools are stateless. Use
 `list_operations` with `{}` or a search such as `{"query":"compound interest"}`.
-Only canonical tokens execute. Search terms are for discovery.
+The `operations` array matches your query. The separate `notations` array
+always includes the three scalar tools, when to use each and ready-to-run
+`arguments` for the same calculation. Try `{"query":"notation"}` to compare them.
+Search terms are for discovery. The two expression tools compile to the
+same restricted scalar operations. Use explicit multiplication and at most
+4096 UTF-8 bytes. Calls cannot read variables, run programs or change a
+terminal session. Supply `angleUnit` for trigonometry. Functional expressions
+use radians only. Write `Log[2,8]` in FUN or `logx(8,2)` in ALG to get 3.
 
-`calculate` accepts decimal strings and `+`, `-`, `*`, `/`, `sqrt`, `^`,
+**Breaking change.** The scalar tool moved from `calculate` to
+`calculate_rpn`. Refresh `tools/list` or update hardcoded calls. The token
+arguments and result format are unchanged. The old name is unavailable.
+
+`calculate_rpn` accepts decimal strings and `+`, `-`, `*`, `/`, `sqrt`, `^`,
 `ln`, `log` (base ten), `pi`, `euler`, `sin`, `cos` and `tan`.
 Each calculation starts empty and returns one real value as a string. For example,
 `{"tokens":["3","3","*","4","4","*","+","sqrt"]}` returns 5.
@@ -43,6 +54,11 @@ the exponent limit still applies.
 For example `{"tokens":[{"real":"3","imaginary":"4"},{"real":"1","imaginary":"2"},"/"]}`
 gives 2.2 − 0.4i. A zero divisor fails.
 
+Use the [complex array tools](#complex-arrays) for mixed real and
+complex cells. The original vector and matrix tools still accept only real
+decimal strings. Use the [calculator](matrices.md) for complex spectra
+and decompositions.
+
 `calculate_statistics` accepts 1–1024 observations followed by `mean` or
 `median`. Sample `var` and `sdev` require at least two. For example
 `{"tokens":[["1","4","7"],"sdev"]}` gives 3. For a normal upper tail
@@ -61,16 +77,21 @@ the application version. There is no automatic downgrade.
 | Tool | Input | Successful structured content |
 | --- | --- | --- |
 | `list_operations` | Optional string `query` | `ok` and an `operations` array with canonical tokens, tools, inputs, results, limits and examples |
-| `calculate` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
+| `calculate_functional` | `{"expression":"Sin[Pi/2]","angleUnit":"rad"}`, optional `significantDigits` | Same as `calculate_rpn` |
+| `calculate_algebraic` | `{"expression":"sqrt(3^2+4^2)"}`, optional `significantDigits` and `angleUnit` | Same as `calculate_rpn` |
+| `calculate_rpn` | String tokens, optional `angleUnit` and `significantDigits` | `storageDigits` and real result with `value` and `display` |
 | `calculate_quantity` | Quantities and operators | Quantity with `value` and `unit` |
 | `calculate_exact` | Integer or fraction tokens and operators | Reduced fraction with `numerator` and `denominator` |
 | `calculate_vector` | Vectors and an operator | Real or vector `value` |
 | `calculate_matrix` | Matrices and an operator | Real, vector or row-major matrix `value` |
 | `calculate_complex` | Two rectangular numbers and an operator | Complex `real` and `imaginary` components |
 | `calculate_statistics` | One decimal array and an operator | Real `value` |
+| `calculate_complex_vector` | Real or rectangular complex cells and an operator | Real norm, complex dot product or complex vector |
+| `calculate_complex_matrix` | Rectangular arrays of real or complex cells and an operator | Complex determinant or complex matrix |
 
-Calculation arguments use a `tokens` array in RPN order. Each call starts
-fresh. Read the input and output schemas from `tools/list`. Send numbers
+`calculate_algebraic` and `calculate_functional` take an `expression` string.
+All other calculation tools take a `tokens` array in RPN order. Each call
+starts fresh. Read the input and output schemas from `tools/list`. Send numbers
 as decimal strings, including array cells. A calculation returns
 `ok: true` and a `result` object with a lowercase `type`.
 Read `structuredContent` directly. The text content encodes the same JSON.
@@ -107,7 +128,9 @@ For a packaged installation check `/usr/bin/omarpn-mcp --version` and
 `/usr/bin/omarpn-mcp --help`. To connect one agent, copy the
 [stdio configuration](#private-stdio-child) into its settings. For a user
 installation replace the command with the actual absolute path in
-`~/.local/bin`. Restart the agent and check that it lists eight tools.
+`~/.local/bin`. Restart the agent and check that it lists all 12 tools in the
+[public tool contract](#public-tool-contract), including `calculate_rpn`,
+`calculate_algebraic` and `calculate_functional`.
 To disconnect, remove the entry and restart the agent.
 
 For an offline check from a source checkout use the following commands.
@@ -206,7 +229,7 @@ args = [
 ]
 ```
 
-Restart Codex and check `/mcp` for all eight tools. Keep `-i` and omit
+Restart Codex and check `/mcp` for the tools shipped with the selected image. Keep `-i` and omit
 `-t` so a terminal cannot mix diagnostics into the JSON stream. Closing
 stdin ends the process and `--rm` removes the container. After a forced
 client shutdown, check `docker ps` or `podman ps` for a leftover instance.
@@ -349,11 +372,11 @@ the peak kinetic energy. Only the displayed results below are rounded.
 
 ### Check the tool calls
 
-Look for successful `calculate` and [`calculate_quantity`](#quantities)
+Look for successful `calculate_rpn` and [`calculate_quantity`](#quantities)
 calls in the agent's tool history or server log. Matching numbers alone
 cannot confirm that the agent used OmaRPN.
 
-For the first flight, these are example RPN inputs to `calculate`.
+For the first flight, these are example RPN inputs to `calculate_rpn`.
 Use `3` in place of `1.5` for the second flight.
 
 | Calculation | RPN |
@@ -419,7 +442,7 @@ At 0.02 radians even the ideal array exceeds the leakage limit.
 
 ### Check the tool calls
 
-Look for `calculate` calls with `"angleUnit":"rad"` and
+Look for `calculate_rpn` calls with `"angleUnit":"rad"` and
 `"significantDigits":64`. The weights are the coefficients of
 `(1 − z)⁸`. Setting `z = exp(iφ)` gives the ideal response
 `256 exp(4iφ) sin⁸(φ/2)`. The center receiver contributes an extra
@@ -429,7 +452,7 @@ the real amplitude `sin⁸(φ/2) + 70ε/256`.
 In the RPN below, substitute the **tokens** for each letter before sending
 the call. Use `0.02` in place of `0.01` for the second phase. Inlining keeps
 small results such as `3.906119793728278e-19` out of the input, since
-`calculate` accepts decimal literals without exponents.
+`calculate_rpn` accepts decimal literals without exponents.
 
 | Calculation | RPN |
 | --- | --- |
@@ -534,6 +557,81 @@ The result is a vector containing 1 and 3 in either order. Supported inputs incl
 symmetric 2×2 matrices and upper or lower triangular matrices up to 16×16. Repeated values retain their multiplicity.
 `UNRESOLVED_SPECTRUM` means the engine could not return both values
 reliably, including when distinct roots round to the same stored value.
+
+## Complex arrays
+
+Try the [seven complex calculation challenges](mcp-exercises.md) with a local agent.
+
+Check `tools/list` for `calculate_complex_vector` and
+`calculate_complex_matrix`. Older servers with eight tools accept complex
+scalars only. Each new tool takes one operation at the end of `tokens`.
+A real string such as `"3"` means 3 + 0i. For 3 + 4i use
+`{"real":"3","imaginary":"4"}`. You can mix these forms, including in
+the first row. Keep the same array shape throughout an operand.
+
+| Tool | Operations | Limits |
+| --- | --- | --- |
+| `calculate_complex_vector` | `abs`, `conj`, `+`, `-`, `dot`, `cross` | 1–256 elements, up to 1,024 for `dot`. Equal lengths for binary operations. Exactly three elements for `cross`. |
+| `calculate_complex_matrix` | `conj`, `trn`, `+`, `-`, `*` | 1–16 rows and columns. Equal shapes for addition and subtraction. Left columns must match right rows for multiplication. |
+| `calculate_complex_matrix` | `det`, `inv`, `/`, `lsq` | Up to 4 × 4. Only `lsq` accepts a rectangular coefficient matrix. The exponent budget below also applies. |
+
+For example, `{"tokens":[["3",{"real":"0","imaginary":"4"}],"abs"]}`
+returns a real value of 5. DOT multiplies corresponding entries without
+conjugation. To compute a Hermitian product, run `conj` on the first
+vector and use its returned `value` as the first operand of `dot`.
+TRN takes the conjugate transpose. Follow it with `conj` in a second
+call for the ordinary transpose.
+
+### Solve and verify
+
+To solve A x = b, put the right-hand **column** first, then A, then
+`/`. Each row of b is a one-element array. Pass this object to
+`calculate_complex_matrix`.
+
+```json
+{"tokens":[
+  [[{"real":"5","imaginary":"1"}],[{"real":"11","imaginary":"-2"}]],
+  [[{"real":"1","imaginary":"1"},"2"],["3",{"real":"4","imaginary":"-1"}]],
+  "/"
+]}
+```
+
+The solution is a `complex_matrix` with one column. Pass A followed by
+the solution's `result.value` and `*` to verify it.
+
+```json
+{"tokens":[
+  [[{"real":"1","imaginary":"1"},"2"],["3",{"real":"4","imaginary":"-1"}]],
+  [[{"real":"1","imaginary":"0"}],[{"real":"2","imaginary":"0"}]],
+  "*"
+]}
+```
+
+This returns the original right-hand column. For a least-squares fit
+use the same order with `lsq`. It returns the minimum-norm solution even
+when the system is rank deficient. A singular square solve or inverse
+returns `SINGULAR_MATRIX`.
+
+### Precision and reuse
+
+Array results use `complex_vector` or `complex_matrix` and contain a pair
+for every cell, even when the imaginary part is zero. DOT and DET return
+a scalar with `type` set to `complex`. To use it as a cell, copy just
+`real` and `imaginary`. Keep both as strings.
+
+Each coordinate accepts up to 72 characters and 64 significant decimal
+digits. Use an integer part, optional decimal fraction and optional
+exponent such as `"1.25e-8"`. Both the supplied exponent and the one in
+the stored representation must be within ±128. A complex result outside
+that range returns `MAGNITUDE_LIMIT`.
+
+For elimination, multiply the largest dimension of A by 64 plus the
+largest absolute exponent in the stored coordinates of A and b. This
+product must be at most 320. Fixed-point coordinates count as exponent
+zero. For example a 4 × 4 system allows a stored exponent magnitude of
+16. Larger work returns `WORK_LIMIT`. The request and response byte
+limits apply independently, so a large array can exceed a wire limit
+even when its shape is valid.
 
 ## Advanced deployment: Image verification and pinning
 

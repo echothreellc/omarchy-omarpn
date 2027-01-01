@@ -3,6 +3,7 @@
 #include "matrixmenu.h"
 #include "terminalinput.h"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
@@ -83,6 +84,13 @@ int main(int argc, char **argv) try {
         Terminal::Config settings;
         Backend origin, destination;
         Terminal::Workspace writer(origin, settings, out, out, false);
+        CHECK(writer.modeLabel() == "RPN");
+        const auto initialModeState = origin.saveWithHistory();
+        writer.mode = Terminal::Workspace::Mode::Algebraic;
+        CHECK(writer.modeLabel() == "ALG");
+        writer.mode = Terminal::Workspace::Mode::Functional;
+        CHECK(writer.modeLabel() == "FUN" && origin.saveWithHistory() == initialModeState);
+        writer.mode = Terminal::Workspace::Mode::Rpn;
         Terminal::Workspace reader(destination, settings, out, out, false);
         const auto table = root.filePath("my  table.csv");
         const auto object = root.filePath("named object");
@@ -143,6 +151,15 @@ int main(int argc, char **argv) try {
         CHECK(bytes(table) == "5,6\n"); // No confirmation handler means no overwrite.
         CHECK(reader.submit("/export stats " + tsv + ".csv").evaluation.ok());
         CHECK(bytes(tsv + ".csv") == "1,2.5\n3,4\n");
+        const auto pairs = root.filePath("pairs.csv");
+        CHECK(writer.submit("[[(1.25,-2) 3]]").evaluation.ok());
+        CHECK(writer.submit("/export matrix " + pairs).evaluation.ok());
+        CHECK(bytes(pairs) == "\"(1.25,-2)\",\"(3,0)\"\n");
+        CHECK(reader.submit("/import matrix " + pairs).evaluation.ok());
+        CHECK(destination.rows(true).last() == "[[(1.25,-2) (3,0)]]");
+        CHECK(!reader.submit("/import stats " + pairs).evaluation.ok());
+        CHECK(reader.submit("undo").evaluation.ok());
+        CHECK(writer.submit("drop").evaluation.ok());
         const auto safe = destination.saveWithHistory();
         for (const QByteArray &bad : QList<QByteArray>{"1\t2\n3", "1\tclear", "", "1\n\n2",
                                                       QByteArray("1\t2\0", 4), "1\t2\n3\t\xc3"}) {
@@ -190,11 +207,18 @@ int main(int argc, char **argv) try {
         CHECK(copy.sessions.open("restored"));
         CHECK(restored.saveWithHistory() == before);
         CHECK(copy.sessions.history().lines == writer.sessions.history().lines);
+        CHECK(copy.sessions.history().modes == writer.sessions.history().modes);
         CHECK(copy.submit("redo").evaluation.ok() && restored.rows().last() == "5");
         CHECK(reader.submit("/import session restored " + snapshot).evaluation.error == "Session already exists");
         put(snapshot, bytes(snapshot).chopped(1));
         CHECK(!reader.submit("/import session damaged " + snapshot).evaluation.ok());
         CHECK(!CliSessions::names().contains("damaged"));
+        const auto body = QByteArray::number(before.size()) + '\n' + before + "25 sqrt";
+        put(snapshot, "OmaRPN-session 1\n" + QCryptographicHash::hash(body, QCryptographicHash::Sha256) + body);
+        CHECK(reader.submit("/import session legacy " + snapshot).evaluation.ok());
+        CHECK(copy.sessions.open("legacy"));
+        CHECK(copy.sessions.history().label(0) == "25 sqrt");
+        CHECK(copy.historyMode(0, Terminal::Mode::Algebraic) == Terminal::Mode::Algebraic);
     }
     {
         Terminal::Config prefs;
@@ -389,7 +413,9 @@ int main(int argc, char **argv) try {
         CHECK(prompt.sessions.open("review"));
         CHECK(calc.results(true).first().expression == "1 3 /");
         CHECK(prompt.sessions.history().lines == QList<QByteArray>{"1 3 /"});
-        CHECK(prompt.submit("!!").evaluation.ok());
+        bool reviewed = false;
+        prompt.confirm = [&](const QString &text) { return reviewed = text.contains("1 3 /"); };
+        CHECK(prompt.submit("!!").evaluation.ok() && reviewed);
         CHECK(calc.rows(true).size() == 2 && calc.rows(true).first() == calc.rows(true).last());
         const auto id = prompt.beginStory();
         prompt.reviewStory(id, {"42"});
@@ -522,6 +548,10 @@ int main(int argc, char **argv) try {
     {
         Backend calculator;
         Terminal::Workspace shell(calculator, config, out, out, false);
+        CHECK(!config.assign("entry_mode", "rad"));
+        shell.submit("/config set entry_mode fun");
+        shell.submit("/config reload");
+        CHECK(config.value("entry_mode") == "fun" && shell.mode == Terminal::Mode::Rpn);
         shell.submit("/config set precision 16");
         CHECK(calculator.options()["significant"].toInt() == 16);
         shell.submit("/config set angle rad");
@@ -538,6 +568,7 @@ int main(int argc, char **argv) try {
     }
     Backend engine;
     CHECK(Terminal::completeInteractive(engine, "/config set CiSi", false, false).candidates == QStringList{"precision"});
+    CHECK(Terminal::completeInteractive(engine, "/config set entry_mode fu", false, false).candidates == QStringList{"fun"});
     CHECK(Terminal::completeInteractive(engine, "/config set angle ra", false, false).candidates == QStringList({"rad", "grad"}));
     Terminal::Workspace workspace(engine, config, out, out, false);
     QList<QByteArray> appended;
@@ -572,7 +603,7 @@ int main(int argc, char **argv) try {
 #endif
         CHECK(shell.waitForStarted());
         QByteArray transcript;
-        const QByteArray prompt = "omarpn[parity]> ";
+        const QByteArray prompt = "RPN[parity]> ";
         auto waitForOutput = [&](const QByteArray &ending) {
             const QDeadlineTimer deadline(5000);
             QByteArray output = shell.readAllStandardOutput();
@@ -628,6 +659,11 @@ int main(int argc, char **argv) try {
     CHECK(!workspace.submit(":quit").evaluation.ok());
     CHECK(!Terminal::isSlashCommand("/") && !Terminal::isSlashCommand("/ 4"));
     CHECK(Terminal::isSlashCommand("/run /tmp/a.rpn"));
+    const auto fu = Terminal::commandMatches(engine, "/fu", false);
+    CHECK(fu == QStringList{"/full"});
+    CHECK(Terminal::completeInteractive(engine, "/mode al", false, true).candidates == QStringList{"alg"});
+    CHECK(Terminal::completeInteractive(engine, "/mode ", false, true).candidates.size() == 3);
+    CHECK(Terminal::lookupHelp(engine, "/mode").usage.contains("rpn"));
     CHECK(Terminal::complete(engine, "/h", false).candidates == QStringList({"/help", "/history"}));
     CHECK(Terminal::complete(engine, "/s", true).candidates == QStringList{"/show"});
     CHECK(Terminal::complete(engine, "12 3 /", false).candidates == QStringList{"/"});
@@ -900,7 +936,91 @@ int main(int argc, char **argv) try {
     CHECK(Terminal::lookupHelp(engine, "cube").usage.contains("3 ^"));
     const auto match = Terminal::complete(engine, "/help cub", false);
     CHECK(match.start == 6 && match.length == 3 && match.candidates.contains("cube"));
+    for (const auto &flag : QStringList{"rpn", "alg", "fun", "obj"}) {
+        const auto left = "\"Formula?\" { " + flag.left(2);
+        CHECK(Terminal::completeInteractive(engine, left, false, true).candidates.contains(flag));
+        const auto spans = Terminal::classify(engine, "\"Formula?\" { " + flag + " v } input");
+        for (const auto &span : spans) CHECK(span.role != Terminal::Role::Invalid);
+    }
+    CHECK(Terminal::classify(engine, "fun'Sqrt[9]'").first().role == Terminal::Role::Name);
+    CHECK(Terminal::classify(engine, "fun'Sqrt['").first().role == Terminal::Role::Invalid);
     CHECK(!Terminal::incomplete("'"));
+    // HP 48G Quick Start Guide p. 32 uses paired ticks. One tick is a terminal extension.
+    {
+        Backend b;
+        Terminal::Config config;
+        QString text;
+        QTextStream out(&text);
+        Terminal::Workspace session(b, config, out, out, false);
+        CHECK(session.submit("'2+3").evaluation.ok() && b.rows().last() == "5");
+        CHECK(!session.submit("'2+").evaluation.ok());
+        CHECK(session.submit("'3+4' eval").evaluation.ok() && b.rows().last() == "7");
+        CHECK(!Terminal::evaluate(b, "'2+3").ok());
+        const auto beforeSwitch = b.saveWithHistory();
+        const auto history = session.sessions.history().lines;
+        CHECK(session.submit("/mode").evaluation.ok() && text.contains("Current mode: RPN"));
+        CHECK(session.submit("/mode FUN").evaluation.ok() && session.modeLabel() == "FUN");
+        for (const auto &bad : {"/mode invalid", "/mode alg fun", "/mode rpn extra"})
+            CHECK(!session.submit(bad).evaluation.ok() && session.modeLabel() == "FUN");
+        CHECK(session.sessions.history().lines == history);
+        for (const auto &removed : {"/fun", "/alg", "/rpn"})
+            CHECK(!Terminal::slashCommands(false).contains(removed) && commandHelp(removed).usage.isEmpty());
+        CHECK(session.submit("/mode alg").evaluation.ok() && session.modeLabel() == "ALG");
+        CHECK(b.saveWithHistory() == beforeSwitch);
+        CHECK(session.submit("sqrt(3^2+4^2)").evaluation.ok() && b.rows().last() == "5");
+        CHECK(!session.submit("3 4 +").evaluation.ok());
+        CHECK(session.submit("/mode rpn").evaluation.ok() && session.modeLabel() == "RPN");
+        CHECK(session.submit("-").evaluation.ok() && b.rows().last() == "2");
+        CHECK(config.assign("prompt", "{mode} {angle}>"));
+        CHECK(Terminal::lookupHelp(b, "Power").example.contains("8"));
+        CHECK(Terminal::lookupHelp(b, "Log").example.contains("Log[2,8]"));
+        CHECK(Terminal::lookupHelp(b, "Sqrt").usage == "Sqrt[x]");
+        CHECK(session.submit("/mode fun").evaluation.ok() && session.modeLabel() == "FUN");
+        CHECK(session.submit("Log[2,8]").evaluation.ok() && b.rows().last() == "3");
+        CHECK(session.submit("sqrt[9]").evaluation.error.contains("Sqrt"));
+        CHECK(Terminal::completeInteractive(b, "2+Sq", false, true, session.mode).candidates == QStringList{"Sqrt["});
+        CHECK(Terminal::classify(b, "Sin[Pi]", session.mode).first().role == Terminal::Role::Command);
+        CHECK(session.submit("Sin[Pi/2]").evaluation.ok() && b.degrees());
+        CHECK(session.submit("/mode rpn").evaluation.ok());
+        CHECK(session.submit("90 sin").evaluation.ok() && b.rows().last() == "1");
+    }
+    {
+        Backend b;
+        Terminal::Config config;
+        config.historySize = 3;
+        Terminal::Workspace session(b, config, out, out, false);
+        const auto &history = session.sessions.history();
+        for (const auto &mode : {"rpn", "alg", "fun"}) {
+            CHECK(session.submit(QString("/mode ") + mode).evaluation.ok());
+            CHECK(session.submit("25").evaluation.ok());
+            CHECK(session.submit("25").evaluation.ok());
+        }
+        CHECK(history.modes == QStringList({"RPN", "ALG", "FUN"}));
+        CHECK(history.lookup("1") == 0 && history.lookup("-2") == 1 && history.lookup("?25?") == 2);
+        CHECK(history.label(1) == "[ALG] 25");
+        session.confirm = [](const QString &) { return false; };
+        CHECK(session.submit("!2").evaluation.ok() && session.modeLabel() == "FUN");
+        session.confirm = [](const QString &prompt) { return prompt == "ALG > 25"; };
+        CHECK(session.submit("!2").evaluation.ok() && session.modeLabel() == "FUN");
+        CHECK(history.first == 2 && history.modes == QStringList({"ALG", "FUN", "ALG"}));
+        CHECK(session.submit("sin(30)", Terminal::Mode::Algebraic).evaluation.ok() && b.rows().last() == "0.5");
+        CHECK(session.submit("/mode rpn").evaluation.ok());
+        CHECK(session.submit("rad hex").evaluation.ok());
+        session.confirm = [](const QString &prompt) { return prompt == "ALG > sin(30)"; };
+        CHECK(session.submit("!-2").evaluation.ok() && session.modeLabel() == "RPN");
+        CHECK(b.angleUnit() == "RAD" && b.display().value("base").toString() == "HEX");
+        CHECK(b.rows().last().startsWith("-0.988"));
+        CHECK(!session.submit("Sqrt[", Terminal::Mode::Functional).evaluation.ok());
+        CHECK(session.modeLabel() == "RPN" && history.modes.last() == "FUN");
+        CHECK(b.results().last().mode == Terminal::Mode::Algebraic);
+        CHECK(session.submit("Sqrt[25]", Terminal::Mode::Functional).evaluation.ok());
+        CHECK(b.results().last().mode == Terminal::Mode::Functional);
+        CHECK(session.submit("/", Terminal::Mode::Functional).evaluation.ok());
+        CHECK(b.results().last().mode == Terminal::Mode::Functional);
+        CHECK(session.submit("'2+3").evaluation.ok());
+        CHECK(b.results().last().mode == Terminal::Mode::Rpn);
+        CHECK(session.submit("2 3 +").evaluation.ok() && b.rows().last() == "5");
+    }
     CHECK(!Terminal::incomplete("'2+3"));
     CHECK(!Terminal::incomplete("3 'rate"));
     CHECK(Terminal::incomplete("<< '2+3"));

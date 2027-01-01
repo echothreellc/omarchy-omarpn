@@ -1,8 +1,11 @@
 # Algebraic entry and RPN/ALG switching
 
-Proposed for review. RPN remains the default. Both entry styles use the same
+Implemented through ALG.3.1. RPN remains the default. Both entry styles use the same
 calculator, stack, variables, angle settings and undo history. The desktop
 keypad and its bindings stay unchanged.
+
+See [Calculator personalities](CALCULATOR_PERSONALITIES.md) for the shared
+terminal and engine contract across RPN, ALG and [FUN](FUNCTIONAL_MODE.md).
 
 ## Single-Tick Algebraic Entry
 
@@ -19,8 +22,7 @@ A closing apostrophe still asks for an object.
 | `eval` | `-4 14` |
 
 **Prerequisite (implemented)** — An unmatched apostrophe alone no longer
-requests continuation. Until single-tick evaluation ships, the parser reports
-an invalid expression for `'2+3`. A trailing backslash still continues a line.
+requests continuation. A trailing backslash still continues a line.
 
 The [HP 48G User’s Guide](https://literature.hpcalc.org/official/hp48gseries-ug-en.pdf)
 describes a key that inserts both delimiters under “To key in an object using
@@ -28,7 +30,7 @@ delimiters”. OmaRPN added [automatic continuation](https://github.com/echothre
 in the CLI. Single-tick evaluation is another deliberate terminal extension.
 
 Document both changes when they ship. The old behavior shipped in v0.7.0
-and v0.8.0. A first line such as `'2+3` will eventually commit 5 even if the author
+and v0.8.0. A first line such as `'2+3` now commits 5 even if the author
 intended to add more. To keep an object, supply both quotes before submitting.
 Use explicit newlines in the TUI or load complete multiline source with
 `/run`. Keep existing saved objects and script syntax unchanged.
@@ -50,7 +52,7 @@ and nesting.
 
 ## Dedicated Algebraic Mode
 
-Use `/alg` and `/rpn` as idempotent interactive switches. Show the active
+Use `/mode alg` and `/mode rpn` as idempotent interactive switches. Show the active
 notation in the CLI prompt and TUI status line, including at 40 × 10.
 
 ### Existing names and compatibility
@@ -70,15 +72,15 @@ older session. Slash commands avoid this ambiguity.
 | Submission | Active mode | Stack after submission |
 | --- | --- | --- |
 | `3 4 +` | RPN | `7` |
-| `/alg` | ALG | `7` |
+| `/mode alg` | ALG | `7` |
 | `sqrt(3^2+4^2)` | ALG | `7 5` |
 | `2^3^2` | ALG | `7 5 512` |
-| `/rpn` | RPN | `7 5 512` |
+| `/mode rpn` | RPN | `7 5 512` |
 | `swap /` | RPN | `7 102.4` |
 
 ALG accepts one unquoted expression per submission. Each success pushes
 one value. There is no implicit X, running total or automatic multiplication.
-Use `/rpn` for quoted objects, definitions, stack commands and programs.
+Use `/mode rpn` for quoted objects, definitions, stack commands and programs.
 Reject `3 4 +` in ALG with a hint to switch. In ALG, `1/3` means division.
 Use RPN for exact fraction literals. Keep bare `/` as the existing stack
 division shortcut in both modes. Keep the 500 ms TUI palette delay and Tab.
@@ -88,18 +90,20 @@ controls, idle Enter, guarded Backspace and Ctrl+D intact. Mode is local to
 the running terminal and survives session switches until exit. Switching
 does not change undo, LAST X or the saved calculator. Keep raw history,
 including apostrophes, free of ANSI and synthetic quotes. Recalled lines
-use the visible current mode. Show expanded history for review before
-execution when its original notation is unknown or differs.
+use their original notation for that draft only when known. Show expanded history for
+review before execution when loaded from disk or when the notation is
+unknown or differs.
 
 In `src/terminal.cpp` share dispatch between clients. Offer algebraic names,
 functions and constants in expression context, preserving name case.
 Highlight operators, calls and errors from the same source ranges with color
 optional. Translate prompts and hints and update the TUI menu and footer.
 
-For batch work propose `omarpn-cli --alg 'sqrt(3^2+4^2)'` returning 5.
-Here the shell removes the quotes. Require one expression argument, allow
+For batch work use `omarpn-cli --mode alg 'sqrt(3^2+4^2)'` returning 5.
+Here the shell removes the quotes. Accept one argument or one expression
+per piped line, allow
 `--json` with its current snapshot schema, reject `--keys` combinations and
-keep normal batch isolation. Leave unflagged arguments, pipes, startup,
+keep normal batch isolation. Leave unflagged arguments and pipes, startup,
 imports, scripts and program editors on their current grammars even in ALG.
 
 ## Engine contract
@@ -127,8 +131,9 @@ MCP algebraic support can ship as soon as the shared expression compiler
 and restricted MCP execution path are ready. It does not depend on
 single-tick entry, CLI or TUI mode switching, or changes to `/ask`.
 
-Add a stateless `calculate_expression` tool alongside [calculate](../manual/mcp.md)
-across stdio, Unix sockets and HTTP. Tool choice selects notation per call.
+Add `calculate_algebraic` alongside `calculate_rpn` under the
+[MCP personality contract](MCP.md#proposed-personality-tools).
+Tool choice selects notation per call.
 Never switch a connection or share a terminal session.
 
 ```json
@@ -136,16 +141,15 @@ Never switch a connection or share a terminal session.
 ```
 
 Return the same real string result (`"5"`) and metadata as the equivalent
-`calculate` request. Require a bounded expression string, reject unknown
+`calculate_rpn` request. Require a bounded expression string, reject unknown
 fields, and reuse `angleUnit` and `significantDigits` validation. Require
 an angle unit for trig. Keep all existing token and typed tools unchanged.
 
 Expose a syntax-only compiler from the core. Limit source bytes before
 parsing and enforce nesting, token and work budgets during compilation.
 Lower permitted terms to canonical tokens for the existing restricted
-`calculate` path in `src/mcp/calculate.cpp`. Validate every generated token
-and charge expanded operations. For unary minus emit zero, operand, subtract
-with explicit grouping in the compiled order. Reject names, user calls,
+`calculate_rpn` path in `src/mcp/calculate.cpp`. Validate every generated token
+and charge expanded operations. For unary minus emit the operand followed by the reviewed `neg` operation. Reject names, user calls,
 definitions, aliases outside the approved vocabulary, quotes and programs.
 Never invoke unrestricted terminal evaluation. Preserve exponent limits,
 error envelopes and request isolation. Publish syntax and limits in tool

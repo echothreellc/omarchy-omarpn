@@ -35,7 +35,7 @@ _omarpn_complete() {
                     COMPREPLY+=("$item")
                 done
                 ;;
-            option|session|command|topic|unit)
+            option|mode|session|command|topic|unit)
                 word=${word%"$suffix"}
                 if [[ $quote || ! $dynamic_options ]]; then
                     COMPREPLY+=("$word")

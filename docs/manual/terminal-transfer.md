@@ -47,7 +47,9 @@ in fresh mode.
 
 A session archive includes the stack, LAST X, registers, named objects,
 observations, calculator modes, undo and redo steps, stored results and
-retained command history. The destination's configured history and undo
+retained command history. Version 2 archives include each command's entry
+mode. Version 1 archives still import with unknown modes. Older clients
+need an update to read version 2 archives. The destination's configured history and undo
 limits apply when opening it. Preferences, startup scripts and locks stay
 on the original machine.
 

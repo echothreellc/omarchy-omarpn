@@ -406,3 +406,181 @@ produced a 149680-byte reply including framing. The original 128 KiB cap
 refused it. At 160 KiB three complete calls took 272–295 ms. Keep request
 size at 64 KiB and stream buffering at 256 KiB per channel. Test larger
 responses for explicit OUTPUT_LIMIT and subsequent recovery.
+
+## Complex arrays after Phase 8
+
+**Decision.** Add two dedicated array tools and preserve the eight
+existing contracts. See [the comparison](#49g-interface-decision) and the
+[public examples](../manual/mcp.md#complex-arrays). The original interface
+options and qualification criteria follow.
+
+The [Codex replication](../development/mcp-pilot.md#decision-after-codex-replication)
+found no task wins for a unified calculator and higher input usage.
+The trial did not compare complex array interfaces. It supports measuring
+actual task results, recovery and host costs before changing discovery.
+
+### Interface choices
+
+| Candidate | Benefit | Main cost |
+| --- | --- | --- |
+| Dedicated complex vector and matrix tools | Existing schemas, generated clients and real result types stay unchanged. An agent can request a complex calculation even with all-real input. | Two more choices and larger discovery replies. Mixed tasks may require another tool selection. |
+| Existing array tools with an explicit complex operand wrapper | Agents choose by shape and reuse the current tool names. | Nested alternatives affect generated clients. A returning client must understand new result variants. |
+| Infer the domain from the first cell | Short requests for some inputs. | A leading real cell hides later complex entries. All-real matrices can have complex eigenvalues. Reject this design. |
+
+Prefer the dedicated tools if the wrapper breaks a supported client or
+makes result handling ambiguous. Prefer the wrapper if it preserves old
+calls and schemas for existing clients and demonstrably improves selection
+or cost. Keep the current contract if neither candidate qualifies. Version
+any breaking change independently of the negotiated MCP revision.
+
+### Shared implementation
+
+- Keep ordered RPN tokens and one structured result. Share validation,
+  shape checks and cost estimates between candidate adapters. Feed the
+  same decimal kernels as the calculator. Keep the interactive parser,
+  calculator session, file operations and provider requests out of MCP.
+- Reuse the scalar complex operand with decimal strings for both components.
+  Promote real cells with zero imaginary part. Validate every cell before
+  dispatch. Return uniform complex cells even when imaginary parts vanish.
+  Document the real results of ABS and singular values separately.
+- Make result cells usable in the next call without display rounding.
+  Test exponent notation, the scalar result's type tag and any conversion
+  needed to reuse a result as an operand. Keep matrix rows distinct from
+  vectors. Retain the existing right-hand column convention for solves.
+- Generate discovery and examples from the reviewed registry. Maintain
+  an independent [approval fixture](../../tests/mcp_approved.py). Test the
+  public names and schemas, token positions, refusal codes and recovery
+  through both protocol revisions and every enabled transport.
+
+### Qualification order
+
+1. Start with addition, subtraction, ABS, DOT, CONJ, TRN and products.
+   Use the [GX checks](VECTORS_AND_MATRICES.md#hp-48gx-checks). In particular,
+   DOT is bilinear and TRN is the adjoint. Include mixed cells, nonsquare
+   matrices, malformed components and a valid call after each refusal.
+2. Review determinant, inverse, square solve and least squares separately.
+   For a solve, send b then A then `/`. Reuse the result in A x and check
+   against b. The current complex solver uses a 2m × 2n real block for
+   an m × n matrix. Benchmark actual rational growth and memory, including
+   rank deficiency. Copying the real solver's order limit would miss this cost.
+3. Keep the existing real EGVL domain. Qualify general real spectra before
+   complex spectra as specified in [MCP phase 4.5F](MCP.md). Review each
+   decomposition independently. Require bounded iteration, cancellation
+   inside expensive loops, convergence errors and independent residuals.
+   Use named fields for multiple factors in one result and specify whether
+   the returned right factor is V or Vᴴ.
+
+Use the [current budgets](../../src/mcp/budgets.h) for admission and
+benchmarking. Account for both coordinates, all cells, serialized text
+and structured results, queue wait and concurrent workers. Measure refusal
+before expensive work, cancellation during work and subsequent recovery.
+Check the [resource review](MCP-THREAT-MODEL.md#phase-45-resource-review)
+before enabling an operation.
+
+Compare both candidates offline on identical success and refusal fixtures,
+including real-only requests from existing clients. Include chaining a solve
+into a product, transposing twice and distinguishing DOT from a Hermitian
+product. Record discovery size, tool choice, operand order, precision,
+verified answers, extra calls, recovery and latency. Any subsequent live
+agent comparison is opt-in and outside CI.
+
+## Phase 4.9 delivery
+
+- [x] 4.9A Define array types, precision, compatibility and refusal behavior.
+- [x] 4.9B Prototype dedicated tools and explicit operand wrappers offline.
+- [x] 4.9C Implement vector addition, subtraction, ABS, DOT, CROSS and CONJ.
+- [x] 4.9D Implement matrix addition, subtraction, product, TRN and CONJ.
+- [x] 4.9E Qualify determinant, inverse, square division and least squares.
+- [x] 4.9F Measure workloads, cancellation, response size and recovery.
+- [x] 4.9G Compare contracts against the existing catalog and select one.
+- [x] 4.9H Integrate discovery, approval tests, transports and documentation.
+
+### 4.9A contract
+
+One call accepts one postfix instruction. The dedicated tools are
+`calculate_complex_vector` and `calculate_complex_matrix`. The alternative
+uses the existing names and wraps each operand in `{"complex": ...}`.
+Never route by inspecting the first cell. Require one-dimensional vectors
+and rectangular row arrays for matrices, including single-column right
+sides. Reject empty, ragged or nonnumeric data at the operand's token index.
+Report shape errors at the operator. Return no partial array on failure.
+
+A cell is a real decimal string or an object with exactly `real` and
+`imaginary` decimal strings. Allow scientific notation for stored results.
+Use at most 64 significant digits and bound decimal exponents and the
+effective powers of ten before forming rationals. Publish 64 significant
+digits per coordinate. Complex arrays use `complex_vector` or
+`complex_matrix` as the result type with reusable cells under `value`.
+DOT and DET return a tagged complex scalar, ABS a real scalar. Preserve
+the real tools' grammar, operations and result shapes. Keep spectra,
+factorizations, arbitrary programs and calculator state outside this phase.
+
+### 4.9B offline prototypes
+
+[The comparison adapter](../../tests/mcp_complex.py) routes wrapped
+operands into the dedicated evaluator. It models the extended catalog
+without installing a second public API. A real-only call retains its
+original route. Mixing wrapped and unwrapped operands is invalid.
+
+### 4.9F admission and recovery
+
+Use 256 cells for vector outputs, 1,024 for dot and 16 × 16 for
+matrices. This bounds a product at 4,096 complex terms. Components
+accept up to 72 characters, 64 significant digits and explicit and
+canonical scientific exponent magnitudes up to 128. Normalize with
+the shared decimal parser before exact arithmetic. Refuse complex
+results exceeding the reusable exponent range with `MAGNITUDE_LIMIT`.
+
+Elimination allows at most four rows and columns. For the largest
+coefficient dimension n and maximum absolute exponent e in canonical
+decimal notation on either side, require n(64 + e) ≤ 320. Fixed-point
+coordinates count as exponent zero. Reject excess work before forming
+the real block. Check cancellation and deadline at the kernel boundaries
+and between output cells. A running rational elimination finishes its
+bounded kernel before cancellation takes effect.
+
+On a local x86-64 Release build, the stdio probe measured about 23 ms
+for the largest product and 55 ms for dense 4 × 4 least squares. A
+pre-limit 4 × 4 case mixing exponents ±128 took about 402 ms. It now
+returns `WORK_LIMIT`. At ±16 the same shape took about 75 ms. The largest
+sampled compact result payload was 84,156 bytes including the text copy.
+These samples do not guarantee latency on other machines. The shared
+wire limits and queue-inclusive deadline still apply. The offline test
+also cancels a matrix call and verifies the following determinant.
+
+### 4.9G interface decision
+
+**Select two additional typed tools.** The offline adapter compared
+20 calls using the same evaluator, including one rejection. Dedicated
+tools preserved all eight pre-existing schemas, whereas wrappers changed
+two input and output schemas. All 59 examples from the pre-4.9 binary
+returned the same structured results through the dedicated catalog.
+
+| Candidate | Unchanged original schemas | Compact catalog bytes | 20 requests in bytes |
+| --- | ---: | ---: | ---: |
+| Dedicated tools | 8 | 14,320 | 2,517 |
+| Explicit wrappers | 6 | 14,000 | 2,729 |
+
+The offline schema counter measured 2,154 tokens for dedicated names,
+descriptions and inputs against 2,082 for the wrapper design with
+`o200k_base`. The small discovery saving does not justify changing generated real
+clients or making the result domain depend on an input wrapper. These
+are compact JSON measurements of schemas and call arguments. The
+wrapper is an offline adapter, with no independent server or live model.
+No inference about agent success or provider token cost follows from
+byte counts. Compare real host behavior in a future opt-in trial.
+
+Reproduce with `python3 -B tests/mcp_complex.py build/omarpn-mcp`.
+Append a path to a pre-4.9 binary to repeat the original schema and
+example comparisons. Measurements used the parent of the 4.9A commit.
+
+### 4.9H integration verification
+
+The local server exposes `calculate_complex_vector` and
+`calculate_complex_matrix` alongside the original eight tools. The
+[manual](../manual/mcp.md#complex-arrays) covers operand order, precision
+and limits. The math suite exercises both tools over stdio, Unix sockets
+and HTTP using revision `2026-07-28`. The explicit `2025-06-18` HTTP
+compatibility test checks a complex dot product and conjugate transpose.
+The optional pilot checks discovery against the approved tool names.
+Complex decompositions and eigenpairs remain future work.

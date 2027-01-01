@@ -127,7 +127,7 @@ ColumnLayout {
             font.pixelSize: 14 * grid.unit
             text: {
                 if (!grid.cell) return ""
-                const decimal = grid.comma ? grid.cell.decimal.replace(".", ",") : grid.cell.decimal
+                const decimal = grid.comma && !grid.cell.decimal.startsWith("(") ? grid.cell.decimal.replace(".", ",") : grid.cell.decimal
                 return grid.cell.fraction ? grid.cell.fraction + "\n" + decimal : decimal
             }
         }

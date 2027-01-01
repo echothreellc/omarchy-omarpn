@@ -19,7 +19,7 @@ def frame(method, number=None, **params):
 
 
 def calculate(number):
-    return frame("tools/call", number, name="calculate", arguments={"tokens": ["2", "3", "+"]})
+    return frame("tools/call", number, name="calculate_rpn", arguments={"tokens": ["2", "3", "+"]})
 
 
 def run(data):
@@ -38,6 +38,8 @@ def run(data):
 
 
 if __name__ == "__main__":
+    removed = frame("tools/call", 10, name="calculate", arguments={"tokens": ["4"]})
+    assert "error" in run(removed)[0]
     cancel = frame("notifications/cancelled", requestId=1, reason="canary")
     replies = run(calculate(1) + cancel + frame("tools/list", "canary") + calculate("1"))
     assert [reply["id"] for reply in replies] == ["canary", "1"]

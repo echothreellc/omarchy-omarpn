@@ -84,7 +84,7 @@ llm_execution = {execution}
             assert b"[y/N" not in out and b"Allow sending" not in out
 
         def back():
-            term.expect("Stack [1]" if tui else "omarpn>")
+            term.expect("Stack [1]" if tui else "RPN>")
 
         term.send("873410\r" + ("\x0c" if tui else ""))
         back()
@@ -157,7 +157,7 @@ llm_execution = {execution}
             time.sleep(.15)
             assert snapshot() == before
             term.send("\x1b")
-        term.expect(("Stack [2]" if session else "Stack [1]") if tui else "omarpn>")
+        term.expect(("Stack [2]" if session else "Stack [1]") if tui else "RPN>")
         assert history.read_bytes().splitlines() == ([b"873410", b"98273 2 +"] if session else [b"873410"])
         assert b"Private" not in b"".join(snapshot())
 

@@ -1,0 +1,64 @@
+#!/bin/bash
+set -euo pipefail
+
+archive=false
+if [[ "${1:-}" == --archive ]]; then
+    archive=true
+    shift
+fi
+if [[ $(uname -s) != Darwin || $# -lt 3 || $# -gt 4 ]]; then
+    echo "Usage on macOS: $0 <Qt iOS device prefix> <matching Qt macOS prefix> <Apple development team ID> [iPhone or iPad UDID]" >&2
+    echo "                 $0 --archive <Qt iOS device prefix> <matching Qt macOS prefix> <Apple development team ID>" >&2
+    exit 1
+fi
+if [[ "$archive" == true && $# -ne 3 ]]; then
+    echo "An archive uses a generic device destination. Omit the device UDID." >&2
+    exit 1
+fi
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+qt="$(cd "$1" && pwd)"
+host_qt="$(cd "$2" && pwd)"
+team="$3"
+if [[ ! -x "$qt/bin/qt-cmake" || ! -f "$host_qt/lib/cmake/Qt6/Qt6Config.cmake" ]]; then
+    echo "Supply the physical-device kit and matching macOS Qt installation directories." >&2
+    exit 1
+fi
+if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "Supply the 10-character Apple development team ID." >&2
+    exit 1
+fi
+
+prefix="$("$root/bin/apple-simulator-math" ios-device)"
+build="$root/build/ios-device"
+"$qt/bin/qt-cmake" -S "$root" -B "$build" -G Xcode \
+    -DQT_HOST_PATH="$host_qt" -DCMAKE_OSX_SYSROOT=iphoneos \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 \
+    -DOMARPN_IOS_MATH_PREFIX="$prefix"
+
+xcode_args=(-allowProvisioningUpdates DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic)
+if [[ "$archive" == true ]]; then
+    archive_path="$build/OmaRPN.xcarchive"
+    xcodebuild archive -project "$build/omarpn.xcodeproj" -scheme omarpn \
+        -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive_path" \
+        -jobs "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" "${xcode_args[@]}"
+    codesign --verify --strict "$archive_path/Products/Applications/OmaRPN.app"
+    printf 'Archived %s\n' "$archive_path"
+    exit
+fi
+if [[ $# -eq 4 ]]; then
+    xcode_args+=(-destination "id=$4" -allowProvisioningDeviceRegistration)
+else
+    xcode_args+=(-destination 'generic/platform=iOS')
+fi
+cmake --build "$build" --config Release --target omarpn --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" -- \
+    "${xcode_args[@]}"
+
+app="$build/Release/OmaRPN.app"
+test -f "$app/embedded.mobileprovision"
+codesign --verify --strict "$app"
+printf 'Built %s\n' "$app"
+if [[ $# -eq 4 ]]; then
+    xcrun devicectl device install app --device "$4" "$app"
+    xcrun devicectl device process launch --device "$4" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")"
+fi

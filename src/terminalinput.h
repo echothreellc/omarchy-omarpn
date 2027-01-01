@@ -1,4 +1,5 @@
 #pragma once
+#include "notation.h"
 
 #include <QElapsedTimer>
 #include <QStringList>
@@ -33,14 +34,15 @@ struct Completion {
     bool files = false;
 };
 
-QList<Span> classify(const Backend &engine, const QString &line);
+QList<Span> classify(const Backend &engine, const QString &line, Mode mode = Mode::Rpn);
 Completion complete(const Backend &engine, const QString &left, bool continuing);
 // Interactive editors only. May enumerate local paths and session names.
-Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool fresh);
+Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool fresh, Mode mode = Mode::Rpn);
 const QStringList &slashCommands(bool continuing);
 // Start of the final verbatim path operand, or -1 before that operand.
 qsizetype fileArgument(const QString &line);
 QStringList commandMatches(const Backend &engine, const QString &prefix, bool continuing);
+QString modeDescription(const QString &name);
 bool completionNeedsSpace(const QString &completed);
 bool isSlashCommand(const QString &line);
 bool incomplete(const QString &line);

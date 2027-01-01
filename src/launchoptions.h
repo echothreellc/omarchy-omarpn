@@ -1,6 +1,8 @@
 #pragma once
 
 #include "clisessions.h"
+#include "notation.h"
+#include <optional>
 #include <QStringList>
 
 namespace Terminal {
@@ -8,6 +10,7 @@ namespace Terminal {
 // looks like a launch option belongs to the calculator.
 struct LaunchOptions {
     bool fresh = false, noConfig = false, noStartup = false, noColor = false, full = false;
+    std::optional<EntryMode> mode;
     bool json = false, list = false, help = false;
     QString name, scriptPath;
     QStringList operands;
@@ -26,7 +29,12 @@ struct LaunchOptions {
             else if (arg == "--no-startup") noStartup = true;
             else if (arg == "--no-color") noColor = true;
             else if (arg == "--full") full = true;
-            else if (arg == "--session") {
+            else if (arg == "--mode") {
+                const auto selected = entryModes.constFind(args.value(++i).toLower());
+                if (mode || selected == entryModes.cend())
+                    return QObject::tr("Invalid option") + ": --mode rpn | alg | fun";
+                mode = selected.value();
+            } else if (arg == "--session") {
                 if (!name.isEmpty() || !CliSessions::validName(args.value(i + 1)))
                     return QObject::tr("Invalid session name") + ": --session NAME";
                 name = args[++i];
@@ -58,6 +66,10 @@ struct LaunchOptions {
                 operands.append(arg);
             }
         }
+        if (mode && (!scriptPath.isEmpty() || list || help))
+            return QObject::tr("Invalid option") + ": --mode";
+        if (client == Cli && mode && *mode != EntryMode::Rpn && operands.size() > 1)
+            return "omarpn-cli [--full | --json] --mode " + entryModes.key(*mode) + " EXPR";
         if (client == Tui && !operands.isEmpty()) return QObject::tr("Invalid option") + ": " + operands.first();
         if (fresh && !name.isEmpty()) return QObject::tr("Invalid option") + ": --fresh | --session NAME";
         if (noConfig && noStartup) return QObject::tr("Invalid option") + ": --no-config | --no-startup";

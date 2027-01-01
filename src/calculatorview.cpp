@@ -167,7 +167,7 @@ bool MatrixDraft::change(int row, int column, bool byRow, bool add) {
 
 void MatrixDraft::copyGrid(bool csv) const {
     QStringList lines;
-    for (const auto &row : cells) lines.append(row.join(csv ? ',' : '\t'));
+    for (const auto &row : cells) lines.append(ArrayTable::formatRow(row, csv));
     QGuiApplication::clipboard()->setText(lines.join('\n'));
 }
 

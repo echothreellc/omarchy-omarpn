@@ -1,0 +1,22 @@
+--- a/src/corelib/CMakeLists.txt
++++ b/src/corelib/CMakeLists.txt
+@@ -742 +742 @@
+-        ${FWIOKit}
++        $<$<NOT:$<PLATFORM_ID:watchOS>>:${FWIOKit}>
+--- a/src/corelib/io/qfilesystemengine_mac.mm
++++ b/src/corelib/io/qfilesystemengine_mac.mm
+@@ -26,0 +27,3 @@
++#ifdef Q_OS_WATCHOS
++    return false;
++#else
+@@ -27,0 +31 @@
++#endif
+@@ -33,0 +38,6 @@
++#ifdef Q_OS_WATCHOS
++    Q_UNUSED(source);
++    Q_UNUSED(newLocation);
++    error = QSystemError(ENOTSUP, QSystemError::StandardLibraryError);
++    return false;
++#else
+@@ -47,0 +58 @@
++#endif

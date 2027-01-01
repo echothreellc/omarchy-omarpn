@@ -7,13 +7,21 @@
 
 namespace Terminal {
 const QStringList &slashCommands(bool continuing) {
-    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session"};
+    static const QStringList commands{"/ask", "/config", "/export", "/full", "/help", "/history", "/import", "/llm", "/quit", "/results", "/run", "/session", "/mode"};
     static const QStringList draft{"/back", "/cancel", "/show"};
     return continuing ? draft : commands;
 }
 
+QString modeDescription(const QString &name) {
+    if (name == "alg") return QObject::tr("Algebraic · sqrt(25)");
+    if (name == "fun") return QObject::tr("Functional · Sqrt[25]");
+    if (name == "rpn") return QObject::tr("Postfix · 25 sqrt");
+    return {};
+}
+
 bool completionNeedsSpace(const QString &completed) {
     const auto line = completed.simplified();
+    if (line.endsWith('(') || line.endsWith('[')) return false;
     if (!line.startsWith('/')) return true; // Separate successive RPN tokens.
     if (!line.contains(' ')) return slashCommands(false).contains(line) && line != "/quit";
     const auto parent = line.section(' ', 0, -2);
@@ -104,7 +112,36 @@ static Completion runFiles(const Backend &engine, const QString &left, qsizetype
     return {start, prefix.size(), ranked(engine, matches, prefix), true};
 }
 
-Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession) {
+static bool expressionInput(const QString &line, Mode mode) {
+    const auto text = line.trimmed();
+    if (mode == Mode::Rpn) return text.startsWith('\'') && text.count('\'') == 1;
+    return !text.startsWith('/') && !text.startsWith('!');
+}
+
+static QStringList expressionWords(const Backend &engine, Mode mode) {
+    const bool fun = mode == Mode::Functional;
+    const auto syntax = fun ? Backend::Syntax::Functional : Backend::Syntax::Algebraic;
+    QStringList words = fun ? QStringList{"Pi", "E"} : QStringList{"pi", "tau", "phi", "euler"};
+    for (const auto &name : Backend::algebraFunctions(syntax)) words << name + (fun ? "[" : "(");
+    for (const auto &key : engine.variables(true).keys()) words << key;
+    return words;
+}
+
+Completion completeInteractive(const Backend &engine, const QString &left, bool continuing, bool freshSession, Mode mode) {
+    if (expressionInput(left, mode)) {
+        static const QRegularExpression name("[a-zA-Z][a-zA-Z_0-9]*$");
+        const auto match = name.match(left);
+        if (!match.hasMatch()) return {left.size(), 0, {}};
+        if (mode == Mode::Rpn && match.capturedStart() == left.indexOf('\'') + 1) {
+            const auto quoted = complete(engine, left, continuing);
+            if (!quoted.candidates.isEmpty()) return quoted;
+        }
+        const auto prefix = match.captured();
+        QStringList choices;
+        for (const auto &word : expressionWords(engine, mode))
+            if (word.startsWith(prefix)) choices << word;
+        return {match.capturedStart(), prefix.size(), choices};
+    }
     if (!continuing) {
         const auto path = fileArgument(left);
         if (path >= 0) return runFiles(engine, left, path);
@@ -112,7 +149,8 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
         const auto topic = help.match(left).capturedEnd();
         if (topic >= 0) {
             const auto query = left.mid(topic);
-            const auto words = complete(engine, "/help ", false).candidates;
+            auto words = complete(engine, "/help ", false).candidates;
+            if (mode == Mode::Functional) words += Backend::algebraFunctions(Backend::Syntax::Functional);
             return {topic, query.size(), ranked(engine, words, query, true)};
         }
     }
@@ -121,6 +159,8 @@ Completion completeInteractive(const Backend &engine, const QString &left, bool 
     const auto query = left.mid(start);
     if (before.isEmpty() && query.startsWith('/'))
         return {start, query.size(), commandMatches(engine, query, continuing)};
+    if (!continuing && before == "/mode")
+        return {start, query.size(), ranked(engine, entryModes.keys(), query)};
     if (!continuing && before == "/llm")
         return {start, query.size(), ranked(engine, {"status", "usage", "models", "test", "capabilities", "inspect", "retrieval"}, query)};
     if (!continuing && before == "/llm retrieval")
@@ -229,7 +269,25 @@ bool incomplete(const QString &line) {
     return depth > 0;
 }
 
-QList<Span> classify(const Backend &engine, const QString &line) {
+QList<Span> classify(const Backend &engine, const QString &line, Mode mode) {
+    if (expressionInput(line, mode)) {
+        static const QRegularExpression token(
+            R"([a-zA-Z][a-zA-Z_0-9]*|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|\S)");
+        const auto words = expressionWords(engine, mode);
+        QList<Span> spans;
+        auto matches = token.globalMatch(line);
+        while (matches.hasNext()) {
+            const auto match = matches.next();
+            const auto word = match.captured();
+            const auto role = word.front().isDigit() || word.startsWith('.') ? Role::Number
+                : words.contains(word + (mode == Mode::Functional ? "[" : "(")) ||
+                  QString("+-*/^(),'").contains(word) ||
+                  (mode == Mode::Functional && QString("[]").contains(word)) ? Role::Command
+                : words.contains(word) ? Role::Name : Role::Invalid;
+            spans.append({match.capturedStart(), word.size(), role});
+        }
+        return spans;
+    }
     static const QStringList commands = Backend::operations + Backend::controlWords +
         Backend::reports + Backend::variableActions + Backend::statisticsKeys +
         QStringList{"{", "}", "<<", ">>", "«", "»", "->", "→"} +
@@ -261,6 +319,8 @@ QList<Span> classify(const Backend &engine, const QString &line) {
                 wordBase = enclosingBases.takeLast();
             else if (const int base = Backend::commandBase(token)) wordBase = base;
             result.append({start, token.size(), Role::Command});
+        } else if (token.startsWith("fun'")) {
+            result.append({start, token.size(), engine.validLiteral(token) ? Role::Name : Role::Invalid});
         } else if (token.startsWith('"') || token.startsWith("'")) {
             // An unfinished quote can contain spaces and command names.
             if (token.size() == 1 || !token.endsWith(token.front())) {

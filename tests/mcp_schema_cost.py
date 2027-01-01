@@ -10,6 +10,7 @@ import sys
 import tiktoken
 
 from mcp_approved import OPERATIONS, TOOLS
+from mcp_complex import wrapped_catalog
 from mcp_stdio import frame
 
 
@@ -52,7 +53,7 @@ def baseline(binary, expected=TOOLS):
 def drafts(tools):
     by_name = {t["name"]: t for t in tools}
     calculators = [t for t in tools if t["name"] != "list_operations"]
-    tool = copy.deepcopy(by_name["calculate"])
+    tool = copy.deepcopy(by_name["calculate_rpn"])
     tool["description"] = " ".join(t["description"] for t in calculators)
     tool["outputSchema"] = {"anyOf": [t["outputSchema"] for t in calculators]}
     control = dict(tool, inputSchema={"anyOf": [t["inputSchema"] for t in calculators]})
@@ -70,8 +71,10 @@ def drafts(tools):
     scalar["oneOf"][0]["enum"] = list(operators)
     fraction = {"type": "object", "additionalProperties": False, "required": ["fraction"],
                 "properties": {"fraction": operand("exact")}}
+    arrays = [{"type": "object", "additionalProperties": False, "required": [domain],
+               "properties": {domain: operand(domain)}} for domain in ("complex_vector", "complex_matrix")]
     tokens["items"] = {"oneOf": [scalar, operand("quantity"), fraction, operand("vector"),
-                                operand("matrix"), operand("complex")]}
+                                operand("matrix"), operand("complex"), *arrays]}
     return [tool, by_name["list_operations"]], [control, by_name["list_operations"]]
 
 
@@ -84,9 +87,10 @@ def main(binary, pilot=None):
 
     tools, discovery = baseline(binary)
     typed, control = drafts(tools)
-    catalogs = [("current", tools), ("typed draft", typed), ("unmerged control", control)]
+    catalogs = [("current", tools), ("array wrappers", wrapped_catalog(tools)),
+                ("typed draft", typed), ("unmerged control", control)]
     if pilot:
-        other, found = baseline(pilot, ["calculate", "list_operations"])
+        other, found = baseline(pilot, ["calculate_rpn", "list_operations"])
         catalogs.append(("pilot", other))
         print("pilot discovery structured/full", cost(found["structuredContent"]), cost(found))
         for label, definitions in (("A", tools), ("B", other)):

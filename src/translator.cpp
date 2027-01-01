@@ -16,7 +16,7 @@ Translator::Translator(const QString &languageFile, const QString &catalogDirect
     : QTranslator(parent),
       m_languageFile(languageFile),
       m_catalogDirectory(catalogDirectory) {
-#if !defined(Q_OS_MACOS) || !defined(QT_GUI_LIB)
+#if !(defined(Q_OS_MACOS) || defined(Q_OS_IOS)) || !defined(QT_GUI_LIB)
     if (m_languageFile.isEmpty())
         m_languageFile = QDir::homePath() + "/.config/omarchy/language";
 #endif

@@ -1,5 +1,6 @@
 #include "tuiworkspace.h"
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <climits>
 #include <cwctype>
 
@@ -16,7 +17,9 @@ void Workspace::refresh() {
     view.stack = engine.rows(full);
     view.frozen = engine.programDisplay().visibleLines();
     view.mask = engine.programDisplay().mask;
-    view.angle = engine.angleUnit();
+    view.notation = draft.recalled.value_or(commands.mode);
+    const auto angle = view.notation == Terminal::Mode::Functional ? "RAD" : engine.angleUnit();
+    view.angle = Terminal::entryModes.key(view.notation).toUpper() + " " + angle;
     view.base = display.value("base").toString();
     view.wordSize = display.value("wordSize").toString() + " bit";
     view.memory = engine.memory(full);
@@ -37,7 +40,10 @@ void Workspace::recall(int step) {
     if (historyIndex == lines.size()) {
         draft = saved;
         historyIndex = -1;
-    } else draft.set(QString::fromUtf8(lines[historyIndex]));
+    } else {
+        draft.set(QString::fromUtf8(lines[historyIndex]));
+        draft.recalled = commands.historyMode(historyIndex, commands.mode);
+    }
 }
 
 QString Workspace::submission() {
@@ -65,7 +71,7 @@ QString Workspace::submission() {
     }
     const auto line = lines.join(' ').trimmed();
     if (!Terminal::isSlashCommand(line) && !line.startsWith('!') &&
-        (extend || Terminal::incomplete(line))) {
+        (extend || (view.notation == Terminal::Mode::Rpn && Terminal::incomplete(line)))) {
         draft.edit({Key::Newline});
         return {};
     }
@@ -137,7 +143,7 @@ void Workspace::help() {
     if (view.report.isEmpty()) {
         const auto line = QString::fromStdWString(draft.text);
         const auto cursor = QString::fromWCharArray(draft.text.data(), draft.cursor).size();
-        for (auto span : Terminal::classify(engine, line)) {
+        for (auto span : Terminal::classify(engine, line, view.notation)) {
             if (cursor < span.start || cursor > span.start + span.length) continue;
             const auto token = line.mid(span.start, span.length);
             if (token == "/session" || !Terminal::lookupHelp(engine, token).usage.isEmpty()) {
@@ -158,7 +164,7 @@ Binding Workspace::browse(Event event, int height) {
     } else if (key == Key::Tab || key == Key::BackTab || key == Key::Help || key == Key::Actions) {
         const bool actions = key == Key::Actions ||
             ((key == Key::Tab || key == Key::BackTab) && menu.page == Page::Shortcuts);
-        menu.open(actions ? Page::Actions : Page::Shortcuts, menu.report);
+        menu.open(actions ? Page::Actions : Page::Shortcuts, menu.report, !draft.text.empty());
     } else if (key == Key::Up || key == Key::Down || key == Key::PageUp || key == Key::PageDown ||
                key == Key::Home || key == Key::End) {
         menu.navigate(key, height);
@@ -188,6 +194,7 @@ void Workspace::search(Event event) {
     if (key == Key::Enter) {
         if (state.index < 0) return;
         draft.replace(0, draft.text.size(), state.match.toStdWString());
+        draft.recalled = commands.historyMode(state.index, commands.mode);
         view.search.reset();
         view.review = true;
         historyIndex = -1;
@@ -211,6 +218,7 @@ void Workspace::search(Event event) {
         if (!line.contains(query, Qt::CaseInsensitive)) continue;
         state.index = i;
         state.match = line;
+        state.label = commands.sessions.history().label(i);
         return;
     }
     if (!advance) {
@@ -249,6 +257,7 @@ static View::Palette argumentPalette(const QString &line, bool fresh) {
     if (before == "/import" || before == "/export" || before == "/export object") return View::Transfer;
     if (before == "/full" && (space + 1 == line.size() || !line.at(space + 1).isDigit()))
         return View::FullTargets;
+    if (before == "/mode") return View::EntryModes;
     if (before == "/session") return View::SessionCommands;
     if (!fresh && (before == "/session use" || before == "/session delete")) return View::Sessions;
     return View::NoPalette;
@@ -290,7 +299,7 @@ void Workspace::complete() {
     auto context = current.trimmed().startsWith('/') ? current : left;
     context.replace('\n', ' ');
     const auto palette = continuing ? View::NoPalette : argumentPalette(context, fresh);
-    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh);
+    const auto result = Terminal::completeInteractive(engine, context, continuing, fresh, view.notation);
     if (result.candidates.isEmpty()) {
         view.message = QObject::tr("No matches");
         return;
@@ -309,7 +318,10 @@ void Workspace::complete() {
     if (view.palette) {
         view.submitPalette = result.candidates.first() == context.mid(result.start) && draft.cursor == draft.text.size();
     }
-    while (!result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
+    const bool expression = view.notation != Terminal::Mode::Rpn && !context.trimmed().startsWith('/');
+    while (expression && prefixEnd < draft.text.size() &&
+           (iswalnum(draft.text[prefixEnd]) || draft.text[prefixEnd] == L'_')) ++prefixEnd;
+    while (!expression && !result.files && prefixEnd < draft.text.size() && !iswspace(draft.text[prefixEnd]) &&
            draft.text[prefixEnd] != L'{' && draft.text[prefixEnd] != L'}') ++prefixEnd;
     view.candidates = result.candidates;
     view.candidate = 0;
@@ -319,6 +331,8 @@ void Workspace::complete() {
 void Workspace::acceptCompletion() {
     auto word = view.candidates[view.candidate].toStdWString();
     const auto before = QString::fromStdWString(draft.text.substr(0, prefixStart)).section('\n', -1);
+    if (!word.empty() && prefixEnd < draft.text.size() && (word.back() == L'[' || word.back() == L'(') &&
+        draft.text[prefixEnd] == word.back()) ++prefixEnd;
     const bool takesArgument = view.palette != View::Files &&
         Terminal::completionNeedsSpace(before + view.candidates[view.candidate]);
     if (takesArgument && (prefixEnd == draft.text.size() || !iswspace(draft.text[prefixEnd])))
@@ -409,6 +423,9 @@ void Workspace::gridInput(Event event, Screen &screen, QTextStream &output, QStr
 }
 
 bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString &messages) {
+    const auto syncNotation = qScopeGuard([&] {
+        if (view.notation != draft.recalled.value_or(commands.mode)) refresh();
+    });
     if (event.key == Key::WheelUp || event.key == Key::WheelDown) {
         if (view.grid || (view.source && view.source->test.isEmpty()) ||
             (!view.source && !view.inspector && view.menu.page == Page::None &&
@@ -450,9 +467,10 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
     if (view.inspector) {
         auto &selection = *view.inspector;
         const bool result = !selection.result.isEmpty();
-        const int depth = result ? 1 : view.stack.size();
+        const int depth = result || !selection.plain.isEmpty() ? 1 : view.stack.size();
         if (key == Key::Escape || key == Key::Cancel || key == Key::Quit || key == Key::Inspect) {
-            if (!selection.plain.isEmpty()) {
+            // Browser copy can open selectable text directly, without an underlying inspector.
+            if (!selection.plain.isEmpty() && (!view.panel.isBrowser() || result)) {
                 selection.plain.clear();
                 selection.scroll = 0;
                 return true;
@@ -596,7 +614,7 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
         help();
         return true;
     } else if (key == Key::Actions) {
-        view.menu.open(Page::Actions, !view.report.isEmpty());
+        view.menu.open(Page::Actions, !view.report.isEmpty(), editing);
         return true;
     }
     if (!view.report.isEmpty()) {
@@ -644,13 +662,14 @@ bool Workspace::input(Event event, Screen &screen, QTextStream &output, QString 
             askStory(screen, {});
             return true;
         }
+        const auto recalled = line.isEmpty() ? draft.recalled : std::nullopt;
         if (line.isEmpty()) line = submission();
         if (editing && line.isEmpty()) return true;
         output.seek(0);
         messages.clear();
         const auto reply = line.isEmpty()
             ? commands.idle(key == Key::Backspace ? Terminal::IdleKey::Backspace : Terminal::IdleKey::Enter)
-            : commands.submit(line);
+            : commands.submit(line, recalled);
         if (reply.action == Terminal::Action::Quit) return false;
         refresh();
         if (!reply.evaluation.ok()) view.frozen.clear();

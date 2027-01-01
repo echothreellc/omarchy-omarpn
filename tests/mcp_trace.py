@@ -16,8 +16,8 @@ from mcp_lifecycle import environment, running
 
 
 def cases(port, token):
-    extra = headers("tools/call") + b"Mcp-Name: calculate\r\nX-Trace: canary\r\n"
-    rpc = message("tools/call", id="canary", name="calculate",
+    extra = headers("tools/call") + b"Mcp-Name: calculate_rpn\r\nX-Trace: canary\r\n"
+    rpc = message("tools/call", id="canary", name="calculate_rpn",
                   arguments={"tokens": ["831726", "2", "*"]})
     body = json.dumps(rpc).encode()
     assert exchange(port, request(port, token, body, extra)) == 200

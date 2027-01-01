@@ -298,6 +298,12 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.send(b"49 sqrt\r2 *\rdraft\033hQrT\x0c")
         t.expect(b"History [2]")
         t.expect(b"49 sqrt")
+        t.expect(b"Type to filter")
+        footer = t.expect(b"Oldest")
+        plain = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", footer)
+        assert "Enter/→ Edit • Tab Results • Esc Back".encode() in plain, footer
+        assert "Ctrl+Y Copy • Alt+Y Expression • ↑↓ Scroll".encode() in plain, footer
+        assert "Home Newest • End".encode() in plain, footer
         t.send(b"\033")
         t.expect(b"draft")
         t.send(b"\x0fhistory\rqrt\r\x0c")
@@ -320,6 +326,22 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Stack [1]")
         t.expect(b"1/3_m")
         t.send(b"\x04")
+
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.resize(40, 10)
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\r\033r\x0c")
+        t.expect(b"Results [1]")
+        t.expect(b"Type to filter")
+        for hint in (b"Recall", b"Edit", b"Inspect", b"History", b"Back", b"Copy", b"Expression"):
+            t.expect(hint)
+        t.send(b"\t\x0c")
+        t.expect(b"History [1]")
+        t.expect(b"Type to filter")
+        for hint in (b"Edit", b"Results", b"Back", b"Copy", b"Expression", b"Scroll", b"Newest", b"Oldest"):
+            t.expect(hint)
+        t.send(b"\033\x04")
 
     # Phase 6A
     with launch("--fresh", "--no-config") as t:
@@ -614,6 +636,12 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"2")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"polar [[1 2]]\r\033[18~edit\r(3,4)\x0f\033[18~edit\r\x0c")
+        t.expect(b"(3,4)")
+        t.send(b"\033\x04")
+        t.expect(b"\033[?1049l")
     # Phase 8C resize and structural edits
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -734,6 +762,30 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"Actions")
         t.send(b"\033\x04")
         t.expect(b"\033[?1049l")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        for menu in (b"\033OP", b"\x0f"):
+            t.send(menu + b"mode\x0c")
+            for name, example in (("alg", "sqrt(25)"), ("fun", "Sqrt[25]"), ("rpn", "25 sqrt")):
+                t.expect(b"/mode " + name.encode())
+                t.expect(example.encode())
+        t.send(b"\033OB\r\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"Sqrt[49]\r\x0c")
+        t.expect("Sqrt[49]  →  7".encode())
+        t.send(b"\x0fpostfix\r\x0c")
+        t.expect(b"RPN DEG")
+        for draft in (b"3 4 +", b"\x12Sqrt[\r"):
+            t.send(draft + b"\x0fmode\x0c")
+            t.expect(b"No matches")
+            t.send(b"\tmode\x0c")
+            t.expect(b"/mode alg")
+            t.send(b"\tmode\x0c")
+            t.expect(b"No matches")
+            t.send(b"\x07\x07\r\x0c")
+            t.expect(("3 4 +  →  7" if draft == b"3 4 +" else "Sqrt[49]  →  7").encode())
+        t.send(b"\x04")
+
     # Phase 9C compact monochrome navigation
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
@@ -1039,6 +1091,24 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
         t.expect(b"1234")
         t.send(b"\x04")
 
+    (state / "config").write_text("entry_mode = fun\n")
+    (state / "startup.rpn").write_text("123 2 *\n")
+    with launch("--fresh", "--mode", "alg") as t:
+        t.expect(b"ALG DEG")
+        t.expect(b"246")
+        t.send(b"sqrt(81)\r\x0c")
+        t.expect("sqrt(81)  →  9".encode())
+        t.send(b"\x04")
+    with launch("--fresh") as t:
+        t.expect(b"FUN RAD")
+        t.expect(b"246")
+        t.send(b"Sqrt[625]\r\x0c")
+        t.expect(b"25")
+        t.send(b"\x04")
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"RPN")
+        t.send(b"\x04")
+
     # Check startup and config precedence using only the test profile.
     (state / "config").write_text("default_session = chosen\nprecision = 4\ncolor = never\n")
     (state / "startup.rpn").write_text("1 3 /\n")
@@ -1282,6 +1352,30 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
+        t.send(b'"Formula?" { v fun } input\r')
+        t.expect(b"[FUN] Formula?")
+        t.send(b"sqrt[9]\r")
+        t.expect(b"Invalid syntax")
+        t.send(b"\x15Sqrt[-1]\r")
+        t.expect(b'"Sqrt[-1]"')
+        t.send(b'"Typed?" { fun obj v } input\r')
+        t.expect(b"[FUN] Typed?")
+        t.send(b"Sqrt[25]\r")
+        t.expect(b"fun'Sqrt[25]'")
+        t.send(b"eval\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"5")
+        t.send(b"fun'Sqrt[144]' eval\r\x0c")
+        t.expect("fun'Sqrt[144]' eval  →  12".encode())
+        t.send(b'"Evaluate?" { fun v obj } input eval\r')
+        t.expect(b"[FUN] Evaluate?")
+        t.send(b"Sqrt[25]\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"5")
+        t.send(b'"Sum?" { alg v } input\r')
+        t.expect(b"[ALG] Sum?")
+        t.send(b"2+3\r")
+        t.expect(b'"2+3"')
         t.send(b'"Replace?" { "abc" { -1 2 } alg alpha } input\r')
         t.expect(b"Ctrl+G")
         t.send(b"Z\r")
@@ -1396,9 +1490,9 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
     def cli_default(data):
         return cli_input(data, "--no-startup")
 
-    assert b"omarpn[scratch]>" in cli_default(b"/config unset default_session\n")
+    assert b"RPN[scratch]>" in cli_default(b"/config unset default_session\n")
     assert b"default_session" not in (state / "config").read_bytes()
-    assert b"omarpn>" in cli_default(b"")
+    assert b"RPN>" in cli_default(b"")
 
     with launch("--session", "vanished", "--no-config") as t:
         t.expect(b"OmaRPN")
@@ -1469,7 +1563,21 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as root:
 
     with launch("--fresh", "--no-config", "--no-color") as t:
         t.expect(b"OmaRPN")
-        t.send(b"7\r'2+3\r")
+        t.send(b"/mode\r")
+        t.expect(b"Current mode: RPN")
+        t.expect(b"Available modes: RPN, ALG, FUN")
+        t.send(b"\r/mode \t\x0c")
+        for label in ("Algebraic · sqrt(25)", "Functional · Sqrt[25]", "Postfix · 25 sqrt"):
+            t.expect(label.encode())
+        t.send(b"\033\x15/mode al\t\rsqrt(81)\r\x0c")
+        t.expect(b"ALG")
+        t.expect(b"9")
+        t.send(b"/mode fun\rSq\t144]\r\x0c")
+        t.expect(b"FUN RAD")
+        t.expect(b"12")
+        t.send(b"/mode rpn\rclear\r7\r'2+3\r+\r\x0c")
+        t.expect(b"12")
+        t.send(b"drop\r7\r'2+\r")
         t.expect(b"Invalid expression")
         t.send(b"\x15'2+3' eval +\r\x0c")
         t.expect(b"12")
@@ -1651,7 +1759,114 @@ else:
             t.send(b"/quit\r")
         assert not Path(Path(root, "path").read_text()).parent.exists()
 
+    with launch("--fresh", "--no-config", "--no-color") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/help /mode\r")
+        for example in ("RPN 25 sqrt → 5", "ALG sqrt(25) → 5", "FUN Sqrt[25] → 5"):
+            t.expect(example.encode())
+        t.send(b"\r\x04")
+
+    # Results retain their own notation even when command history is unavailable.
+    with launch("--session", "resultmodes", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"9 sqrt\r25 side sto\r/mode alg\rsqrt(side)\r/mode fun\rSqrt[49]\r")
+        t.send(b"/mode rpn\r81 side sto\rclear\r\x04")
+    (state / "sessions/resultmodes/history.modes").unlink()
+    with launch("--session", "resultmodes", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        # Enter recalls 5, even though the variable now contains 81.
+        t.send(b"\033rsqrt(side)\r\x0c")
+        t.expect(b"X 1")
+        t.expect(b"5")
+        t.send(b"\033rsqrt(side)\033OC\x0c")
+        t.expect(b"ALG DEG")
+        t.expect(b"sqrt(side)")
+        t.send(b"\r\x0c")
+        t.expect("sqrt(side)  →  9".encode())
+        t.send(b"\033rSqrt[49]\033OC\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\r\x0c")
+        t.expect("Sqrt[49]  →  7".encode())
+        t.send(b"2 *\r\x0c")
+        t.expect("2 *  →  14".encode())
+        t.send(b"/mode fun\r\033r1\033OC\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x07\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\x04")
+
+    with launch("--session", "modehistory", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/mode alg\rsqrt(81)\r/mode fun\rSqrt[25]\r/mode rpn\r\x04")
+    saved = state / "sessions/modehistory"
+    assert (saved / "history").read_bytes() == b"sqrt(81)\nSqrt[25]\n"
+    assert (saved / "history.modes").stat().st_mode & 0o077 == 0
+    with launch("--session", "modehistory", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\x12Sqrt[\x0c")
+        t.expect(b"[FUN] Sqrt[25]")
+        t.send(b"\x07\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x12Sqrt[\r\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\r\x0c")
+        t.expect("Sqrt[25]  →  5".encode())
+        t.send(b"2 *\r\x0c")
+        t.expect("2 *  →  10".encode())
+        t.send(b"\033hSqrt[\033OC\x0c")
+        t.expect(b"FUN RAD")
+        t.send(b"\x07\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\033hsqrt(\x0c")
+        t.expect(b"[ALG] sqrt(81)")
+        t.send(b"\r\x0c")
+        t.expect(b"ALG DEG")
+        t.send(b"\r\x0c")
+        t.expect("sqrt(81)  →  9".encode())
+        t.send(b"\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x10\x0c")
+        t.expect(b"ALG DEG")
+        t.send(b"\x0e\x0c")
+        t.expect(b"RPN DEG")
+        t.send(b"\x04")
+    # External edits invalidate the metadata. Never infer notation from text.
+    (saved / "history").write_bytes(b"3 4 +\n")
+    with launch("--session", "modehistory", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"\x10\r\x0c")
+        t.expect("3 4 +  →  7".encode())
+        t.send(b"\x04")
+
+    with launch("--session", "notations", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"deg 'sin(30)' algangle sto fun'Sin[Pi/2]' funangle sto\r")
+        t.send(b"/mode alg\rsqrt(25)\r/mode fun\rSqrt[49]\r\x0c")
+        t.expect("Sqrt[49]  →  7".encode())
+        t.send(b"\x04")
+    with launch("--session", "notations", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"/mode fun\r/mode alg\r/mode rpn\rclear\rfunangle rcl\r\x0c")
+        t.expect(b"fun'Sin[Pi/2]'")
+        t.send(b"eval\r\x0c")
+        t.expect("eval  →  1".encode())
+        t.send(b"algangle rcl\r\x0c")
+        t.expect(b"'sin(30)'")
+        t.send(b"eval\r\x0c")
+        t.expect("eval  →  0.5".encode())
+        t.send(b"\x04")
+
     f11 = b"\033[23~"
+    for literal, label in [(b"fun'Sin[1]'", "FUN expression · eval in radians"),
+                           (b"'sin(1)'", "ALG expression · eval in session angle mode")]:
+        with launch("--fresh", "--no-config") as t:
+            t.expect(b"OmaRPN")
+            t.send(literal + b"\r" + f11 + b" \x0c")
+            t.expect(label.encode())
+            t.expect(b"Stored")
+            t.expect(literal)
+            t.send(b"\033\033\x04")
+
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
         t.send(b"32 idn\r" + f11 + b" \x0c")
@@ -1784,8 +1999,28 @@ else:
 
     with launch("--fresh", "--no-config") as t:
         t.expect(b"OmaRPN")
+        t.send(b"/mode fun\rSqrt[ 25 ]\r/mode rpn\rdraft\033hSqrt[ 25\x0c")
+        t.expect(b"[FUN] Sqrt[ 25 ]")
+        t.send(b"\x19")
+        t.expect(b"Copied")
+        assert clipboard.read_bytes() == b"Sqrt[ 25 ]"
+        clipboard.write_bytes(b"reset")
+        t.send(b"\033y\x0c")
+        t.expect(b"History [1]")
+        assert clipboard.read_bytes() == b"Sqrt[ 25 ]"
+        t.send(b"\x07\x0c")
+        t.expect(b"draft")
+        t.send(b"\x15\x04")
+
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
         t.send(b"49 sqrt\r\033r\x0c")
         t.expect(b"Results [1]")
+        t.expect(b"Type to filter")
+        footer = t.expect(b"Expression")
+        plain = re.sub(rb"\x1b(?:\(B|\[[0-9;]*m)", b"", footer)
+        assert "Enter Recall • → Edit • Space Inspect • Tab History • Esc Back".encode() in plain, footer
+        assert "Ctrl+Y Copy • Alt+Y".encode() in plain, footer
         t.send(b"\x19")
         t.expect(b"Copied")
         assert clipboard.read_bytes() == b"7"
@@ -1876,6 +2111,14 @@ else:
         t.send(b"\x15\x04")
 
     os.environ["SSH_CONNECTION"] = "remote"
+    with launch("--fresh", "--no-config") as t:
+        t.expect(b"OmaRPN")
+        t.send(b"49 sqrt\rclear\r\033hsqrt\x19\x0c")
+        t.expect(b"49 sqrt")
+        t.expect(b"Clipboard unavailable")
+        t.send(b"\033\x0c")
+        t.expect(b"History [2]")
+        t.send(b"\033\x04")
     with launch("--fresh", "--no-config") as t:
         assert b"\033[?1002h" not in t.expect(b"OmaRPN")
         t.send(b"[[1 2][3 4]]\r" + f11 + b" t\x0c")

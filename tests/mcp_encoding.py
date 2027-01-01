@@ -27,7 +27,7 @@ def cost(objects):
 serial = itertools.count()
 with client_for(SimpleNamespace(url=None, unix=None, spawn=sys.argv[1], transport="stdio")) as client:
     def run(tokens):
-        return invoke(client, serial, "tools/call", name="calculate",
+        return invoke(client, serial, "tools/call", name="calculate_rpn",
                       arguments={"tokens": tokens})["structuredContent"]
 
     for case, expected in zip(cases, ["4", "0.25", "5", "1", ("STACK_UNDERFLOW", 1),

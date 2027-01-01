@@ -144,7 +144,13 @@ bin/numeric-test --count 2000 --seed 73
 bin/numeric-test --seed 4829107 --case 15186
 ```
 
-Every run starts with fixed boundary checks. Subsequent cases cycle through
+To check complex linear algebra separately, run `bin/build` and then
+`PYTHONPATH=build/numeric-deps MPMATH_NOGMPY=1 python3 -B tests/complex_arrays.py`.
+This uses 85-digit references for square and rectangular matrices. It
+compares solves, inverses, determinants and singular values, and checks
+factor reconstruction, unitarity and eigenpair residuals from typed CLI output.
+
+Every `bin/numeric-test` run starts with fixed boundary checks. Subsequent cases cycle through
 arithmetic, extreme exponents, cancellation, chained operations, exact
 fractions, statistics, roots, powers, logs, exponentials, trigonometry,
 hyperbolic functions, factorials, domain errors, rectangular complex arithmetic,
@@ -188,6 +194,8 @@ For an Apple silicon desktop build, see the
 [macOS manual](../manual/macos.md#experimental-desktop-app). It covers local
 installation, creating a self-contained bundle, and building a Developer ID
 signed, notarized disk image with the custom volume icon.
+
+For iPhone and iPad, see [building for iOS Simulator](ios-simulator.md).
 
 SQLite 3.31 or later enables the optional terminal embedding cache. Use `-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON` to build without it.
 
@@ -285,6 +293,13 @@ The executable requires an explicit transport and starts no background
 service. Use `cmake -S . -B build -DOMARPN_BUILD_MCP=ON` once if your
 build cached the previous OFF default. The standard suite includes all
 enabled transports. Socket tests require Unix and loopback access.
+Use `python3 -B tests/mcp_complex.py build/omarpn-mcp` to repeat the
+[complex array probes](../proposals/MCP-MATH.md#phase-49-delivery).
+An optional second executable argument points to a pre-4.9 server for
+schema and result comparison. The stdio probes run locally without a model.
+The regular suite runs shared vector and matrix examples over each enabled
+transport. Check the optional unified pilot when changing typed schemas.
+
 For a separate headless MCP build and component install, run
 
 ```sh

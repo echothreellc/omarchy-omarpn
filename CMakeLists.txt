@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
-project(omarpn VERSION 0.10.0 LANGUAGES CXX)
+project(omarpn VERSION 0.11.0 LANGUAGES CXX)
+
+set(omarpn_bundle_id com.echothree.omarpn)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,17 +22,50 @@ endif()
 option(OMARPN_BUILD_GUI "Build the desktop application" ON)
 option(OMARPN_BUILD_TUI "Build the full-screen terminal calculator" ${OMARPN_BUILD_GUI})
 find_package(Qt6 REQUIRED COMPONENTS Core Network)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
-find_path(MPC_INCLUDE_DIR mpc.h REQUIRED)
-find_library(MPC_LIBRARY NAMES mpc REQUIRED)
-pkg_check_modules(GMPXX REQUIRED IMPORTED_TARGET gmpxx)
-pkg_check_modules(LIBEDIT REQUIRED IMPORTED_TARGET libedit)
+if(IOS)
+  set(OMARPN_IOS_MATH_PREFIX "" CACHE PATH "Prefix containing iOS builds of GMP, MPFR and MPC")
+  if(NOT OMARPN_IOS_MATH_PREFIX)
+    message(FATAL_ERROR "Set OMARPN_IOS_MATH_PREFIX to match the iOS SDK, or build with bin/ios-simulator or bin/ios-device.")
+  endif()
+  set(MPC_INCLUDE_DIR "${OMARPN_IOS_MATH_PREFIX}/include")
+  foreach(lib IN ITEMS mpc mpfr gmpxx gmp)
+    set(archive "${OMARPN_IOS_MATH_PREFIX}/lib/lib${lib}.a")
+    if(NOT EXISTS "${archive}")
+      message(FATAL_ERROR "Missing iOS archive: ${archive}.")
+    endif()
+    list(APPEND omarpn_math_libraries "${archive}")
+  endforeach()
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(MPFR REQUIRED IMPORTED_TARGET mpfr>=4.2)
+  find_path(MPC_INCLUDE_DIR mpc.h REQUIRED)
+  find_library(MPC_LIBRARY NAMES mpc REQUIRED)
+  pkg_check_modules(GMPXX REQUIRED IMPORTED_TARGET gmpxx)
+  pkg_check_modules(LIBEDIT REQUIRED IMPORTED_TARGET libedit)
+  set(omarpn_math_libraries ${MPC_LIBRARY} PkgConfig::MPFR PkgConfig::GMPXX)
+endif()
 
 add_library(omarpn_core STATIC src/restricted.cpp src/backend.cpp src/program.cpp src/algebra.cpp src/decimal.cpp src/keypad.cpp)
 target_include_directories(omarpn_core PUBLIC src PRIVATE ${MPC_INCLUDE_DIR})
-target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE ${MPC_LIBRARY} PkgConfig::MPFR PkgConfig::GMPXX)
+target_link_libraries(omarpn_core PUBLIC Qt6::Core PRIVATE ${omarpn_math_libraries})
 target_compile_options(omarpn_core PUBLIC -Wall -Wextra)
+
+function(omarpn_add_desktop)
+  add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp src/theme.cpp src/translator.cpp)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(omarpn_desktop PRIVATE src/floating.cpp)
+  endif()
+  target_link_libraries(omarpn_desktop PUBLIC omarpn_core
+    Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+endfunction()
+
+if(IOS)
+  find_package(Qt6 6.9 REQUIRED COMPONENTS Gui Qml Quick QuickControls2)
+  omarpn_add_desktop()
+  target_compile_definitions(omarpn_desktop PRIVATE OMARPN_APPLE_ACCENT_COLOR=0x65d5e8)
+  add_subdirectory(src)
+  return()
+endif()
 
 add_library(omarpn_terminal STATIC src/vectorcache.cpp src/retrieval.cpp src/knowledge.cpp src/knowledge.qrc src/solver.cpp src/unitdecision.cpp src/llm.cpp src/llmtransport.cpp src/transfer.cpp src/shellcompletion.cpp src/arraygrid.cpp src/terminal.cpp src/terminalconfig.cpp src/terminalinput.cpp src/clisessions.cpp)
 target_link_libraries(omarpn_terminal PUBLIC omarpn_core Qt6::Network)
@@ -188,12 +223,7 @@ if(NOT OMARPN_BUILD_GUI)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Gui Qml Quick QuickControls2 Test)
-add_library(omarpn_desktop STATIC src/desktopsession.cpp src/calculatorview.cpp src/theme.cpp src/translator.cpp)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_sources(omarpn_desktop PRIVATE src/floating.cpp)
-endif()
-target_link_libraries(omarpn_desktop PUBLIC omarpn_core
-  Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2)
+omarpn_add_desktop()
 
 add_executable(omarpn src/main.cpp src/resources.qrc src/catalogs.qrc)
 target_link_libraries(omarpn PRIVATE omarpn_desktop)
@@ -215,9 +245,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${icon_template}
 file(READ "${icon_template}" icon)
 string(REPLACE "{{ background }}" "#18232e" icon "${icon}")
 string(REPLACE "{{ foreground }}" "#ecf1f6" icon "${icon}")
-string(REPLACE "{{ accent }}" "#65d5e8" icon "${icon}")
+set(icon_accent "65d5e8")
+string(REPLACE "{{ accent }}" "#${icon_accent}" icon "${icon}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/omarpn.svg" CONTENT "${icon}")
 if(APPLE)
+  target_compile_definitions(omarpn_desktop PRIVATE OMARPN_APPLE_ACCENT_COLOR=0x${icon_accent})
   find_program(RSVG_CONVERT rsvg-convert REQUIRED)
   find_program(SIPS sips REQUIRED)
   set(mac_icon "${CMAKE_CURRENT_BINARY_DIR}/OmaRPN.icns")
@@ -231,7 +263,7 @@ if(APPLE)
   set_target_properties(omarpn PROPERTIES
     OUTPUT_NAME OmaRPN
     MACOSX_BUNDLE TRUE
-    MACOSX_BUNDLE_GUI_IDENTIFIER com.echothreellc.omarpn
+    MACOSX_BUNDLE_GUI_IDENTIFIER "${omarpn_bundle_id}"
     MACOSX_BUNDLE_BUNDLE_NAME OmaRPN
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"

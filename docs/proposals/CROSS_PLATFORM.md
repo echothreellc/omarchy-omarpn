@@ -1,4 +1,4 @@
-# OmaRPN on macOS, Windows, and iOS
+# OmaRPN on macOS, Windows, iOS, iPadOS, and watchOS
 
 **Phase 1 shipped in v0.9.2.** [Roadmap](../../ROADMAP.md#cross-platform-support) · [All proposals](README.md)
 
@@ -6,12 +6,12 @@
 
 Preserve live Omarchy theme and language changes, launcher integration, keyboard and touch controls, and the compact floating window that respects manual tiling. Continue building and testing native Arch packages for x86-64 and ARM64.
 
-Start with [native macOS terminal clients](#native-terminal-clients) through Homebrew, then Windows terminal clients. Follow with desktop and mobile work. Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
+The [native macOS terminal clients](#native-terminal-clients) ship through Homebrew. The [Apple mobile builds](#phase-4--ios-and-mobile-evaluation) have reached private TestFlight. The first Windows deliverable is a [native desktop ZIP](#windows). Keep one repository, one version number, one numerical accuracy standard, and a shared release process.
 
 The [experimental Mac desktop build](#experimental-mac-desktop-build) can
 proceed independently without changing the release sequence.
 
-The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. [Qt supports all three target platforms](https://doc.qt.io/qt-6/supported-platforms.html). The first question to settle is how to build and package Qt, MPFR, GMP and GNU MPC for each target.
+The [calculator engine](../../src/backend.h) already accepts key presses and returns display snapshots. The [headless CLI](../../src/cli.cpp) demonstrates that the engine can run independently of the desktop. The native desktop and iPhone/iPad ports use Qt Quick. The Watch prototype uses SwiftUI and links the same C++ calculator engine through a small bridge.
 
 ## Native terminal clients
 
@@ -216,7 +216,7 @@ Installation must leave agent configuration untouched and start no services.
    Test EOF, cancellation, SIGINT, SIGTERM and a full stderr pipe. Keep
    diagnostics out of stdout and preserve the launcher's descriptor flags.
 3. Run the harness and math tests for all three transports on macOS. From a clean Homebrew
-   install, test Codex discovery of all eight tools, an exact fraction,
+   install, test Codex discovery of all [12 tools](../manual/mcp.md#public-tool-contract), an exact fraction,
    invalid input recovery and clean shutdown. Verify upgrade and removal.
 
 4. Require 0700 runtime directories and 0600 sockets. Use Darwin
@@ -228,16 +228,21 @@ Installation must leave agent configuration untouched and start no services.
 
 ### Phase 2 — Native Windows CLI and TUI
 
-- [ ] **2A. Prove a native toolchain.** Start on Windows x64. Compare
-  compatible Qt and numerical library builds, including GNU MPC and
-  gmpxx. Select one compiler and runtime combination. Run numerical
-  tests on Windows without WSL or a container. Choose and document
-  per-user settings, state and cache paths with XDG override tests.
-- [ ] **2B. Deliver the CLI first.** Establish native argument handling,
+Share the Windows toolchain milestone with the desktop port. The terminal
+clients can follow the first desktop ZIP.
+
+- [ ] **2A. Prove a native toolchain.** Start on Windows 11 x64 with
+  [MSYS2 UCRT64](https://www.msys2.org/docs/environments/), MinGW-w64, CMake
+  and Ninja. Use compatible Qt, MPFR, GMP (including gmpxx) and GNU MPC
+  packages from the same environment. Build `omarpn_core` and run the
+  numerical reference tests on a native Windows CI runner. Scope libedit
+  discovery to the interactive CLI so the engine and desktop build independently.
+- [ ] **2B. Start with batch CLI commands.** Establish native argument handling,
   Unicode paths, redirected streams, exact JSON output and exit status.
-  Evaluate a Windows line editor against libedit behavior. Implement
-  cancellation, file locking and private saves. Test PowerShell quoting,
-  pipelines, history merging and startup scripts on a clean account.
+  Then evaluate a Windows line editor against libedit behavior. Choose per-user
+  settings, state and cache paths and test XDG overrides. Implement cancellation,
+  file locking and private saves. Test PowerShell quoting, pipelines, history
+  merging and startup scripts on a clean account.
 - [ ] **2C. Deliver the TUI.** Prototype a wide-character curses backend
   and a [Windows virtual terminal](https://learn.microsoft.com/en-us/windows/console/console-virtual-terminal-sequences)
   backend against the same input and rendering cases. Choose based on
@@ -308,7 +313,8 @@ A prototype should launch, calculate, and pass core numerical tests. A release s
 | Qt Quick interface | 90–95% | Adapt shortcuts, sizing, touch targets, and mobile layouts. |
 | Omarchy integration | Platform-specific | Keep the existing Linux implementation and supply native alternatives elsewhere. |
 
-These percentages express design expectations. No port has been measured yet.
+These percentages express design expectations. The current Watch prototype
+reuses the calculator engine and implements its display and keypad in SwiftUI.
 
 ## Architecture
 
@@ -325,7 +331,8 @@ flowchart TD
     Host --> Linux["Omarchy and Hyprland"]
     Host --> Mac["macOS"]
     Host --> Win["Windows"]
-    Host --> Mobile["iOS"]
+    Host --> Mobile["iOS and iPadOS"]
+    Watch["watchOS SwiftUI keypad and display"] --> Core
 ```
 
 Keep arithmetic and calculator state in the engine. Keep the keypad and stack in [Main.qml](../../src/Main.qml). Give the UI a small platform interface for appearance, language, clipboard access, window behavior, and application lifecycle. Supply a platform implementation at startup.
@@ -389,22 +396,81 @@ Mac without a development environment.
 
 ### Windows
 
-Build a native `.exe` and choose a consistent compiler toolchain for Qt, MPFR, GMP and GNU MPC. Bundle the required DLLs, QML modules, platform plugins, and runtime libraries. Test system appearance, keyboard shortcuts, display scaling, and locale changes. Start with a portable ZIP and evaluate an installer and code signing for wider distribution.
+Use the toolchain from milestone 2A to build the existing Qt Quick desktop app.
+Use a Windows 11 x64 laptop for hands-on checks of keyboard shortcuts, clipboard,
+light and dark appearance, display scaling, locales and session restoration.
+Keep the Omarchy theme and window integration on Linux.
+
+The first deliverable is a portable ZIP with `omarpn.exe`, the required DLLs,
+QML modules, platform plugins, runtime libraries and licenses. Use
+[Qt’s `windeployqt` with `--qmldir`](https://doc.qt.io/qt-6/windows-deployment.html)
+and verify which numerical and compiler runtime DLLs the staged app needs.
+Unpack and launch it from Explorer on a clean Windows VM or PC without the
+toolchain. Evaluate a signed installer after the ZIP passes qualification.
 
 ## Phase 4 — iOS and mobile evaluation
 
-Prototype the existing portrait layout on an iPhone first. Build MPFR, GMP and GNU MPC for devices and simulators with the [Qt for iOS and Xcode toolchain](https://doc.qt.io/qt-6/ios.html). Check safe areas, screen sizes, rotation, touch targets, and conflicts between system gestures and stack swipes. Evaluate optional haptic feedback. Verify that backgrounding preserves the stack and unfinished entry.
+One Qt Quick app covers iPhone and iPad. The [iPhone and iPad build guide](../development/ios-simulator.md)
+records the simulator checks and signed device workflow. Simulator testing
+covered light and dark appearance, rotation, iPhone Duo poses and the iPad
+floating layout. A signed build was installed on a physical iPhone, and the
+combined iPhone/iPad archive was accepted for internal TestFlight.
 
-Plan for provisioning, signing, device tests, and App Store review. Review [Qt licensing obligations](https://www.qt.io/development/open-source-lgpl-obligations) and the licenses of the exact MPFR, GMP and GNU MPC builds against the intended linking and distribution model before committing to a store release.
+Qualify the TestFlight build on a physical iPhone and iPad. Check install and
+upgrade, portrait and landscape, iPad window resizing, touch and system
+gestures, and stack and unfinished-entry recovery across backgrounding and
+relaunch. Keep iPhone Duo qualification scoped to simulator evidence until
+hardware is available.
 
-Keep QML for the initial port. If device testing reveals usability or accessibility problems that justify a separate UI, evaluate SwiftUI with a small bridge to the same C++ engine. Include the additional maintenance and testing cost in that decision.
+Before committing to an App Store release, review
+[Qt licensing obligations](https://www.qt.io/development/open-source-lgpl-obligations)
+and the licenses of the exact MPFR, GMP and GNU MPC builds for the chosen
+linking and distribution model. Prepare a separate release build and confirm
+that crash reports have matching debug symbols.
+
+### watchOS calculator watch concept
+
+Use the [Watch simulator build guide](../development/watch-simulator.md) to try the prototype.
+
+The SwiftUI prototype has an LCD-style display, a compact touch keypad, both
+shift layers and one-tap **Undo**. A separate Watch-only archive has been
+accepted for internal TestFlight on 64-bit Apple Watches running watchOS 27
+or later.
+
+Turn the Digital Crown to browse the RPN stack. Give each level a light haptic tick and show its level number alongside the value. Browsing leaves the stack intact. Tap the displayed value to copy it to level 1 so it can be used in the next calculation.
+
+For a $48 lunch with a 20% tip split three ways, enter `48 ENTER 1.2 × 3 ÷` to get $19.20 per person. Earlier stack values can still be inspected with the crown.
+
+The latest readout and keypad changes were verified on 40 mm and Ultra
+simulators. Include them in the next internal build and verify touch accuracy,
+the Crown and haptics, and legibility of both shift layers on a physical Watch.
+The current stack lives in memory. Decide whether and how to restore it across
+relaunch before qualifying the Watch app for release.
+
+### Apple publishing credentials
+
+Use a protected macOS publishing job for signed builds. Apple Distribution
+signing and provisioning cover the iPhone, iPad and Watch archives. Developer ID
+signing covers the direct-download macOS build. Authenticate Apple service
+requests with an [App Store Connect API key](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)
+for TestFlight uploads and a team API key for
+[macOS notarization](https://developer.apple.com/documentation/technotes/tn3147-migrating-to-the-latest-notarization-tool).
+Keep private material in the release secret store or a dedicated signing
+keychain. Supply key file paths to tools and keep secret values out of command
+arguments, logs and uploaded artifacts.
+
+Start with a manually triggered job that uploads Internal Only builds to
+TestFlight. Public App Store submission and direct-download publication require
+separate release approval. If publishing credentials must stay out of GitHub
+Actions entirely, evaluate [Xcode Cloud](https://developer.apple.com/documentation/xcode/setting-up-your-project-to-use-xcode-cloud)
+against the CMake-generated Xcode projects before selecting it.
 
 ## Desktop and mobile delivery sequence
 
-1. Extract platform services and keep both existing Arch Linux jobs green.
-2. Add macOS and Windows builds to GitHub Actions. Prove dependency packaging and numerical parity on each native runner.
-3. Add verified desktop downloads and checksums to the existing [release process](../development/DEVELOPMENT.md#packaging-and-releases). Keep signing credentials restricted to release jobs.
-4. Build the iOS prototype, test it on physical devices, and decide on distribution after the licensing and lifecycle checks.
+1. Keep both existing Arch Linux jobs green while isolating platform services.
+2. Prove the Windows x64 toolchain in GitHub Actions and qualify the portable desktop ZIP on a clean Windows installation.
+3. Qualify the Apple mobile builds on physical devices and decide on public distribution after the lifecycle and licensing checks.
+4. Add desktop downloads and checksums to the [release process](../development/DEVELOPMENT.md#packaging-and-releases) once official support is approved. Keep signing credentials restricted to release jobs.
 5. Consider Android as a follow-up using the mobile layout and engine work.
 
 The [MCP proposal](MCP.md) is independent of these ports. Review listener isolation, credential storage and peer checks on each new platform.

@@ -906,6 +906,18 @@ Decimal::Fraction productResult(const mpq_class &value, bool exact) {
 }
 }
 
+Decimal::ComplexResult Decimal::complexDot(const QStringList &y, const QStringList &x, bool difference) {
+    mpq_class real, imag;
+    for (int i = 0; i < y.size(); i += 2) {
+        const auto a = coefficient(y[i]), b = coefficient(y[i + 1]);
+        const auto c = coefficient(x[i]), d = coefficient(x[i + 1]);
+        const int sign = difference && i ? -1 : 1;
+        real += sign * (a*c - b*d);
+        imag += sign * (a*d + b*c);
+    }
+    return exactComplexResult(real, imag);
+}
+
 Decimal::Fraction Decimal::dotProduct(const QStringList &y, const QStringList &x) {
     Q_ASSERT(y.size() == x.size());
     mpq_class sum;
@@ -1140,6 +1152,69 @@ mpq_class eliminate(Matrix &a, Matrix &b) {
     }
     return det;
 }
+}
+
+// Realification preserves the Euclidean norm, including for rank-deficient
+// least squares. Keep both blocks rational until the final coordinate pair.
+QList<Decimal::ComplexResult> Decimal::complexSystem(const QString &key, const QStringList &cells,
+                                                      int n, const QStringList &rhs) {
+    const int m = cells.size() / (2 * n);
+    const int p = key == "inv" ? n : rhs.size() / (2 * m);
+    Matrix a(2*m, Row(2*n)), b(2*m, Row(p));
+    for (int i = 0; i < m; ++i) {
+        for (int j = 0; j < n; ++j) {
+            const int k = 2 * (i*n + j);
+            a[i][j] = a[i+m][j+n] = coefficient(cells[k]);
+            a[i+m][j] = coefficient(cells[k+1]);
+            a[i][j+n] = -a[i+m][j];
+        }
+        if (key == "inv") b[i][i] = 1;
+    }
+    for (int k = 0; k < rhs.size()/2; ++k) {
+        b[k/p][k%p] = coefficient(rhs[2*k]);
+        b[k/p+m][k%p] = coefficient(rhs[2*k+1]);
+    }
+    if (key == "trace" || key == "det") {
+        // The real block determinant loses the phase. Eliminate complex
+        // rows directly in the first n columns of the two blocks.
+        mpq_class r = key == "det" ? 1 : 0, t;
+        for (int j = 0; j < n; ++j) {
+            if (key == "trace") {
+                r += a[j][j];
+                t += a[j+m][j];
+                continue;
+            }
+            int pivot = j;
+            while (pivot < m && a[pivot][j] == 0 && a[pivot+m][j] == 0) ++pivot;
+            if (pivot == m) return {exactComplexResult(0, 0)};
+            if (pivot != j) {
+                a[j].swap(a[pivot]);
+                a[j+m].swap(a[pivot+m]);
+                r = -r;
+                t = -t;
+            }
+            const auto &x = a[j][j], &y = a[j+m][j];
+            const mpq_class real = r*x - t*y, norm = x*x + y*y;
+            t = r*y + t*x;
+            r = real;
+            for (int i = j+1; i < m; ++i) {
+                const mpq_class u = (a[i][j]*x + a[i+m][j]*y)/norm;
+                const mpq_class v = (a[i+m][j]*x - a[i][j]*y)/norm;
+                for (int k = j+1; k < n; ++k) {
+                    a[i][k] -= u*a[j][k] - v*a[j+m][k];
+                    a[i+m][k] -= v*a[j][k] + u*a[j+m][k];
+                }
+            }
+        }
+        return {exactComplexResult(r, t)};
+    }
+    if (key == "lsq") b = leastSquares(a, b);
+    else if (eliminate(a, b) == 0) return {};
+    QList<ComplexResult> result;
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < p; ++j)
+            result.append(exactComplexResult(b[i][j], b[i+n][j]));
+    return result;
 }
 
 // The backend checks dimensions and work limits. An empty result denotes
@@ -1552,6 +1627,291 @@ void orthogonalFactors(const Matrix &a, bool lq, std::vector<int> &order, Factor
     for (size_t i = 0; i < (lq ? n : m); ++i)
         for (size_t j = 0; j < (lq ? m : n); ++j) append(r, lq ? j : i, lq ? i : j);
 }
+}
+
+namespace {
+// MPC temporaries never pass through the 64-digit stack representation.
+// Norms and rotation coefficients use the same precision as the factors.
+struct Z {
+    mpc_t z;
+    Z(long value = 0) noexcept {
+        mpc_init2(z, 512);
+        mpc_set_si(z, value, MPC_RNDNN);
+    }
+    Z(const Z &other) noexcept : Z() { mpc_set(z, other.z, MPC_RNDNN); }
+    Z &operator=(const Z &other) noexcept {
+        mpc_set(z, other.z, MPC_RNDNN);
+        return *this;
+    }
+    ~Z() { mpc_clear(z); }
+    bool zero() const { return mpc_cmp_si(z, 0) == 0; }
+    Z conj() const noexcept { Z r; mpc_conj(r.z, z, MPC_RNDNN); return r; }
+    Z root() const { Z r; mpc_sqrt(r.z, z, MPC_RNDNN); return r; }
+    Z norm() const { Z r; mpc_norm(mpc_realref(r.z), z, nearest); return r; }
+    bool negative() const { return mpfr_sgn(mpc_realref(z)) < 0; }
+    bool smaller(const Z &b) const { return mpc_cmp_abs(z, b.z) < 0; }
+    bool negligible(const Z &scale) const {
+        Z limit;
+        mpc_div_2ui(limit.z, scale.z, 410, MPC_RNDNN);
+        return zero() || smaller(limit);
+    }
+    Z operator+(const Z &b) const { Z r; mpc_add(r.z, z, b.z, MPC_RNDNN); return r; }
+    Z operator-(const Z &b) const { Z r; mpc_sub(r.z, z, b.z, MPC_RNDNN); return r; }
+    Z operator*(const Z &b) const { Z r; mpc_mul(r.z, z, b.z, MPC_RNDNN); return r; }
+    Z operator/(const Z &b) const { Z r; mpc_div(r.z, z, b.z, MPC_RNDNN); return r; }
+};
+
+using ZRow = std::vector<Z>;
+using ZMatrix = std::vector<ZRow>;
+using ZFactor = QList<Decimal::ComplexResult>;
+
+ZMatrix identityZ(int n) {
+    ZMatrix a(n, ZRow(n));
+    for (int i = 0; i < n; ++i) a[i][i] = 1;
+    return a;
+}
+
+ZMatrix adjoint(const ZMatrix &a) {
+    ZMatrix b(a.front().size(), ZRow(a.size()));
+    for (size_t i = 0; i < a.size(); ++i)
+        for (size_t j = 0; j < b.size(); ++j) b[j][i] = a[i][j].conj();
+    return b;
+}
+
+ZFactor publish(const ZMatrix &a, bool real = false) {
+    ZFactor result;
+    Number x, y;
+    for (const auto &row : a) {
+        for (const auto &v : row) {
+            mpc_real(x.v, v.z, nearest);
+            mpc_imag(y.v, v.z, nearest);
+            const auto r = x.format(), t = y.format();
+            result.append({r.value, real ? QString() : t.value, r.error != Error::None ? r.error : t.error});
+        }
+    }
+    return result;
+}
+
+// Right multiplication by [c -conj(s); s conj(c)].
+void rotateColumns(ZMatrix &a, int j, int k, const Z &c, const Z &s) {
+    for (auto &row : a) {
+        const Z x = row[j], y = row[k];
+        row[j] = x*c + y*s;
+        row[k] = y*c.conj() - x*s.conj();
+    }
+}
+
+Z colNorm(const ZMatrix &a, int j, int start = 0) {
+    Z sum;
+    for (int i = start; i < int(a.size()); ++i) sum = sum + a[i][j].norm();
+    return sum.root();
+}
+
+// Column-pivoted QR. LQ follows by taking adjoints of all three factors.
+QList<ZFactor> complexQR(ZMatrix a, bool lq) {
+    if (lq) a = adjoint(a);
+    const int m = a.size(), n = a.front().size();
+    auto q = identityZ(m), p = identityZ(n);
+    for (int j = 0; j < qMin(m, n); ++j) {
+        int pivot = j;
+        for (int k = j+1; k < n; ++k)
+            if (colNorm(a, pivot, j).smaller(colNorm(a, k, j))) pivot = k;
+        for (auto &row : a) std::swap(row[j], row[pivot]);
+        for (auto &row : p) std::swap(row[j], row[pivot]);
+        for (int k = j+1; k < m; ++k) {
+            if (a[k][j].zero()) continue;
+            const Z length = (a[j][j].norm() + a[k][j].norm()).root();
+            const Z c = a[j][j]/length, s = a[k][j]/length;
+            for (int i = j; i < n; ++i) {
+                const Z x = a[j][i], y = a[k][i];
+                a[j][i] = c.conj()*x + s.conj()*y;
+                a[k][i] = c*y - s*x;
+            }
+            a[k][j] = 0;
+            rotateColumns(q, j, k, c, s);
+        }
+    }
+    if (lq) return {publish(adjoint(a)), publish(adjoint(q)), publish(adjoint(p), true)};
+    return {publish(q), publish(a), publish(p, true)};
+}
+
+QList<ZFactor> complexLU(ZMatrix a) {
+    const int n = a.size();
+    auto p = identityZ(n), u = identityZ(n);
+    for (int j = 0; j < n; ++j) {
+        int pivot = j;
+        for (int i = j+1; i < n; ++i)
+            if (a[pivot][j].smaller(a[i][j])) pivot = i;
+        a[j].swap(a[pivot]);
+        p[j].swap(p[pivot]);
+        for (int k = j+1; k < n; ++k) {
+            if (a[j][k].zero()) continue;
+            if (a[j][j].zero()) return {};
+            u[j][k] = a[j][k]/a[j][j];
+            a[j][k] = 0;
+            for (int i = j+1; i < n; ++i) a[i][k] = a[i][k] - a[i][j]*u[j][k];
+        }
+    }
+    return {publish(a), publish(u), publish(p, true)};
+}
+
+// One-sided Jacobi works on the shorter dimension. Avoid forming AᴴA,
+// whose condition number would be the square of that of A.
+QList<ZFactor> complexSVD(ZMatrix a, bool valuesOnly) {
+    const bool wide = a.size() < a.front().size();
+    if (wide) a = adjoint(a);
+    const int m = a.size(), n = a.front().size();
+    auto v = identityZ(n);
+    for (int sweep = 0; sweep < 100; ++sweep) {
+        bool changed = false;
+        for (int j = 0; j < n; ++j) {
+            for (int k = j+1; k < n; ++k) {
+                Z dot;
+                for (const auto &row : a) dot = dot + row[j].conj()*row[k];
+                const Z x = colNorm(a, j), y = colNorm(a, k);
+                if (dot.negligible(x*y)) continue;
+                const Z d = (x*x - y*y)/2;
+                const Z h = (d*d + dot.norm()).root();
+                const Z t = dot.conj()/(d.negative() ? d-h : d+h);
+                const Z c = Z(1)/(t.norm()+1).root();
+                rotateColumns(a, j, k, c, c*t);
+                rotateColumns(v, j, k, c, c*t);
+                // A cancellation residual in a dependent pair is not a new
+                // direction. Compare each length to its own pre-rotation norm.
+                if (colNorm(a, j).negligible(x))
+                    for (auto &row : a) row[j] = 0;
+                if (colNorm(a, k).negligible(y))
+                    for (auto &row : a) row[k] = 0;
+                changed = true;
+            }
+        }
+        if (!changed) break;
+        if (sweep == 99) return {};
+    }
+    ZRow sigma(n);
+    for (int j = 0; j < n; ++j) {
+        sigma[j] = colNorm(a, j);
+        for (int k = j+1; k < n; ++k) {
+            const Z length = colNorm(a, k);
+            if (!sigma[j].smaller(length)) continue;
+            sigma[j] = length;
+            for (auto &row : a) std::swap(row[j], row[k]);
+            for (auto &row : v) std::swap(row[j], row[k]);
+        }
+    }
+    const auto values = publish({sigma}, true);
+    if (valuesOnly) return {values};
+    for (auto &row : a) row.resize(m);
+    int axis = 0;
+    for (int j = 0; j < m; ++j) {
+        if (j < n && !sigma[j].zero()) {
+            for (auto &row : a) row[j] = row[j]/sigma[j];
+            continue;
+        }
+        // Complete the null space by twice projecting coordinate axes.
+        while (axis < m) {
+            for (int i = 0; i < m; ++i) a[i][j] = i == axis;
+            ++axis;
+            for (int pass = 0; pass < 2; ++pass) {
+                for (int k = 0; k < j; ++k) {
+                    Z dot;
+                    for (auto &row : a) dot = dot + row[k].conj()*row[j];
+                    for (auto &row : a) row[j] = row[j] - row[k]*dot;
+                }
+            }
+            const Z length = colNorm(a, j);
+            if (length.negligible(1)) continue;
+            for (auto &row : a) row[j] = row[j]/length;
+            break;
+        }
+    }
+    if (wide) return {publish(v), publish(adjoint(a)), values};
+    return {publish(a), publish(adjoint(v)), values};
+}
+
+// Unitary similarity rotations reduce to Hessenberg form and then chase
+// each shifted QR bulge. The accumulated Q also maps eigenvectors back.
+void similarity(ZMatrix &a, ZMatrix &q, int j, int k, const Z &x, const Z &y) {
+    if (y.zero()) return;
+    const Z length = (x.norm() + y.norm()).root();
+    const Z c = x/length, s = y/length;
+    for (size_t i = 0; i < a.size(); ++i) {
+        const Z u = a[j][i], v = a[k][i];
+        a[j][i] = c.conj()*u + s.conj()*v;
+        a[k][i] = c*v - s*u;
+    }
+    rotateColumns(a, j, k, c, s);
+    rotateColumns(q, j, k, c, s);
+}
+
+QList<ZFactor> complexSchur(ZMatrix a, const QString &key) {
+    const int n = a.size();
+    auto q = identityZ(n);
+    for (int j = 1; j < n; ++j)
+        for (int k = j+1; k < n; ++k) {
+            similarity(a, q, j, k, a[j][j-1], a[k][j-1]);
+            a[k][j-1] = 0;
+        }
+    for (int k = n-1; k > 0; --k) {
+        for (int iter = 0; !a[k][k-1].zero(); ++iter) {
+            int start = k-1;
+            while (start && !a[start][start-1].zero()) --start;
+            const Z d = (a[k-1][k-1] - a[k][k])/2;
+            const Z root = (d*d + a[k-1][k]*a[k][k-1]).root();
+            Z shift = (d+root).smaller(d-root) ? d+root : d-root;
+            if (iter % 24 == 23) shift = a[k][k-1];
+            shift = shift + a[k][k];
+            for (int j = start; j < k; ++j) {
+                const Z x = j == start ? a[j][j]-shift : a[j][j-1];
+                const Z y = j == start ? a[j+1][j] : a[j+1][j-1];
+                similarity(a, q, j, j+1, x, y);
+                if (j > start) a[j+1][j-1] = 0;
+            }
+            const Z scale = a[k][k].norm().root() + a[k-1][k-1].norm().root();
+            if (a[k][k-1].negligible(scale)) a[k][k-1] = 0;
+            if (iter >= 256) return {};
+        }
+    }
+    if (key == "schur") return {publish(q), publish(a)};
+    ZRow lambda(n);
+    for (int j = 0; j < n; ++j) lambda[j] = a[j][j];
+    if (key == "egvl") return {publish({lambda})};
+    ZMatrix vectors(n, ZRow(n));
+    for (int j = 0; j < n; ++j) {
+        ZRow x(n);
+        x[j] = 1;
+        for (int i = j-1; i >= 0; --i) {
+            Z sum;
+            for (int k = i+1; k <= j; ++k) sum = sum + a[i][k]*x[k];
+            const Z gap = lambda[j]-lambda[i];
+            if (!gap.zero()) x[i] = sum/gap;
+            else if (!sum.zero()) {
+                x.assign(n, Z());
+                x[i] = 1;
+            }
+        }
+        Z pivot;
+        for (int i = 0; i < n; ++i) {
+            auto &v = vectors[i][j];
+            for (int k = 0; k <= j; ++k) v = v + q[i][k]*x[k];
+            if (pivot.smaller(v)) pivot = v;
+        }
+        for (auto &row : vectors) row[j] = row[j]/pivot;
+    }
+    return {publish(vectors), publish({lambda})};
+}
+}
+
+QList<QList<Decimal::ComplexResult>> Decimal::complexFactor(const QString &key,
+                                                            const QStringList &cells, int n) {
+    ZMatrix a(cells.size()/(2*n), ZRow(n));
+    for (int i = 0; i < cells.size()/2; ++i)
+        mpc_set_q_q(a[i/n][i%n].z, coefficient(cells[2*i]).get_mpq_t(),
+                    coefficient(cells[2*i+1]).get_mpq_t(), MPC_RNDNN);
+    if (key == "lu") return complexLU(std::move(a));
+    if (key == "qr" || key == "lq") return complexQR(std::move(a), key == "lq");
+    if (key == "svl" || key == "svd") return complexSVD(std::move(a), key == "svl");
+    return complexSchur(std::move(a), key);
 }
 
 QList<QList<Decimal::Fraction>> Decimal::factor(const QString &key, const QStringList &cells, int n) {

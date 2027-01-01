@@ -1,6 +1,7 @@
 #include "backend.h"
 #include <QDateTime>
 #include <QCryptographicHash>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <QIODevice>
@@ -174,7 +175,9 @@ QVariantMap Backend::typedValues(bool includeRegisters) const {
             shape.append(value.columns);
             QVariantList row;
             for (const auto &cell : value.items) {
-                row.append(cell.operand());
+                if (cell.isComplex())
+                    row.append(QVariantMap{{"type", "complex"}, {"real", cell.text}, {"imaginary", cell.imaginary}});
+                else row.append(cell.operand());
                 if (value.isMatrix() && row.size() == value.columns) {
                     values.append(QVariant(row));
                     row.clear();
@@ -311,11 +314,15 @@ QByteArray Backend::encodeState(const State &state) {
     return data;
 }
 
-const QStringList Backend::inputFlags{"alg", "α", "alpha", "v"};
+const QStringList Backend::inputFlags{"alg", "rpn", "fun", "obj", "α", "alpha", "v"};
 
 bool Backend::validateValue(Value &value, quint32 header, int base) {
     if (value.isArray()) {
         for (auto &cell : value.items) {
+            if (cell.isComplex()) {
+                if (!validateValue(cell, header, base)) return false;
+                continue;
+            }
             Value parsed;
             if (!parseCell(cell.operand(), parsed) || !(cell == parsed)) return false;
         }
@@ -331,6 +338,7 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
         value.imaginary = Decimal::parse(value.imaginary).value;
         return !value.text.isEmpty() && !value.imaginary.isEmpty();
     }
+    if (value.isFunctional()) return validFunctional(value.text);
     if (value.isInputFlag()) return inputFlags.contains(value.text);
     if (value.isString()) return validString(value.text);
     if (value.isAlgebraic()) return validAlgebraic(value.text);
@@ -365,9 +373,9 @@ bool Backend::validateValue(Value &value, quint32 header, int base) {
     return value.isReal() || integer;
 }
 
-void Backend::recordResult(const QString &expression) {
+void Backend::recordResult(const QString &expression, std::optional<EntryMode> mode) {
     if (!message.isEmpty() || state.stack.isEmpty() || expression.isEmpty()) return;
-    savedResults.append({nextResult++, expression, state.stack.last()});
+    savedResults.append({nextResult++, expression, state.stack.last(), mode});
     if (savedResults.size() > resultLimit) {
         savedResults.removeFirst();
     }
@@ -397,7 +405,7 @@ void Backend::clearResults() {
 QList<Backend::ResultRow> Backend::results(bool full) const {
     QList<ResultRow> rows;
     for (const auto &entry : savedResults)
-        rows.append({entry.number, entry.expression, numbers({entry.value}, {}, full).first()});
+        rows.append({entry.number, entry.expression, numbers({entry.value}, {}, full).first(), entry.mode});
     return rows;
 }
 
@@ -504,7 +512,7 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
     auto &dataSet = s.observations;
     if (dataSet.items.size() == 1 && dataSet.items.first().isMatrix()) {
         dataSet = dataSet.items.takeFirst();
-        if (dataSet.columns < 2 || !validate(dataSet)) return false;
+        if (dataSet.complexArray() || dataSet.columns < 2 || !validate(dataSet)) return false;
     } else if (!dataSet.items.isEmpty()) {
         dataSet.columns = 1;
         for (auto &value : dataSet.items)
@@ -519,13 +527,17 @@ bool Backend::decodeState(const QByteArray &data, State &s) {
 static constexpr quint32 historyHeader = 0x52504e38;
 static constexpr quint32 resultsHeader = 0x52504e39;
 static constexpr quint32 numberedHeader = 0x52504e3a;
+static constexpr quint32 notationHeader = 0x52504e3b;
 
 QByteArray Backend::saveWithHistory() const {
     QByteArray data;
     QDataStream out(&data, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_0);
-    const bool numbered = hasResults() && nextResult - savedResults.first().number != quint64(savedResults.size());
-    out << (numbered ? numberedHeader : hasResults() ? resultsHeader : historyHeader) << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
+    const bool tagged = std::any_of(savedResults.cbegin(), savedResults.cend(),
+                                    [](const SavedResult &row) { return row.mode.has_value(); });
+    const bool numbered = tagged || (hasResults() && nextResult - savedResults.first().number != quint64(savedResults.size()));
+    const auto header = tagged ? notationHeader : numbered ? numberedHeader : hasResults() ? resultsHeader : historyHeader;
+    out << header << encodeState(state) << quint8(undo.size()) << quint8(redo.size());
     for (const auto *steps : {&undo, &redo})
         for (const auto &step : *steps)
             out << step.group << step.typing << encodeState(step.snapshot);
@@ -534,6 +546,7 @@ QByteArray Backend::saveWithHistory() const {
         for (const auto &entry : savedResults) {
             if (numbered) out << entry.number;
             out << entry.expression << entry.value;
+            if (tagged) out << quint8(entry.mode ? quint8(*entry.mode) : 0);
         }
     }
     return wrapRecord('H', data);
@@ -558,7 +571,8 @@ bool Backend::restore(const QByteArray &recordData) {
     in >> header;
     QList<SavedResult> loadedResults;
     quint64 first = 1;
-    const bool numbered = header == numberedHeader;
+    const bool tagged = header == notationHeader;
+    const bool numbered = tagged || header == numberedHeader;
     if (numbered) header = resultsHeader;
     const bool history = header == historyHeader || header == resultsHeader;
     if (wrapped && recordData[7] != (history ? 'H' : 'S')) return false;
@@ -579,11 +593,17 @@ bool Backend::restore(const QByteArray &recordData) {
             in >> first >> count;
             if (!first || !count || (!numbered && first + count < first)) return false;
             for (int i = 0; i < count; ++i) {
-                SavedResult entry;
+                SavedResult entry{};
                 if (numbered) in >> entry.number;
                 else entry.number = first + i;
                 if (numbered && (entry.number >= first || entry.number <= (i ? loadedResults.last().number : 0))) return false;
                 in >> entry.expression >> entry.value;
+                if (tagged) {
+                    quint8 code = 0;
+                    in >> code;
+                    if (code > quint8(EntryMode::Functional)) return false;
+                    if (code) entry.mode = EntryMode(code);
+                }
                 if (entry.expression.isEmpty() || !validateValue(entry.value, header, current.base)) return false;
                 loadedResults.append(std::move(entry));
             }
@@ -731,7 +751,7 @@ bool Backend::State::sameCalculation(const State &other) const {
 
 QString Backend::execute(const QString &key, const QString &payload,
                          std::optional<StackAction> indexed, int level, const DefinitionEdit *edit, const Value *imported,
-                         const Value *accepted) {
+                         const Value *accepted, bool expressionResult) {
     QString copied;
     message.clear();
     const bool grouped = key == "undoEntry" || key == "redoEntry";
@@ -758,7 +778,10 @@ QString Backend::execute(const QString &key, const QString &payload,
         State before = state;
         const auto displayBefore = lcd;
         int remaining = instructionLimit;
-        if (accepted) state.stack.append(*accepted);
+        if (accepted) {
+            if (expressionResult && !state.stack.isEmpty()) state.lastArgs = {state.stack.last()};
+            state.stack.append(*accepted);
+        }
         else if (imported) state.variables.insert(payload, *imported);
         else if (edit) message = applyDefinition(*edit);
         else message = indexed ? applyLevel(*indexed, level) : apply(key, payload, 0, remaining);
@@ -844,7 +867,7 @@ QVariantMap Backend::inspectValue(const Value &value) const {
                 {"coordinate", value.isMatrix() ? QString("[%1,%2]").arg(row).arg(column)
                                                 : QString("[%1]").arg(column)},
                 {"display", displayed.at(i)}, {"literal", stored.at(i)},
-                {"decimal", item.text}, {"fraction", item.fraction}});
+                {"decimal", item.isComplex() ? stored.at(i) : item.text}, {"fraction", item.fraction}});
         }
         fields.insert("cells", cells);
         QStringList table;
@@ -874,8 +897,10 @@ QVariantMap Backend::inspectValue(const Value &value) const {
         fields.insert("list", items.isEmpty() ? QString("{ }") : items.join('\n'));
     } else {
         const auto key = value.isString() ? "string" : value.isProgram() ? "program"
-                       : value.isAlgebraic() ? "expression" : "value";
+                       : value.isAlgebraic() || value.isFunctional() ? "expression" : "value";
         fields.insert(key, value.text);
+        if (value.isFunctional() || value.isAlgebraic())
+            fields.insert("notation", value.isFunctional() ? "FUN" : "ALG");
     }
     return fields;
 }
@@ -938,9 +963,13 @@ bool Backend::inputOptions(const Value &list, QString &answer, InputOptions &opt
             hasText = true;
             answer = stringContents(item.text);
         } else if (item.isInputFlag()) {
-            if (item.text == "alg") options.algebraic = true;
-            else if (item.text == "v") options.verify = true;
-            else options.alpha = true;
+            if (item.text == "v") options.verify = true;
+            else if (item.text == "obj") options.object = true;
+            else if (item.text == "α" || item.text == "alpha") options.alpha = true;
+            else {
+                if (!options.notation.isEmpty() && options.notation != item.text) return false;
+                options.notation = item.text;
+            }
         } else {
             if (hasCursor) return false;
             hasCursor = true;
@@ -969,7 +998,10 @@ bool Backend::inputOptions(const Value &list, QString &answer, InputOptions &opt
 }
 
 // Check object syntax without running the reply, even on a scratch stack.
-bool Backend::validInput(const QString &reply) const {
+bool Backend::validInput(const QString &reply, const QString &notation) const {
+    if (notation == "fun") return validInputExpression(reply, Syntax::Functional);
+    // HP ALG also permits program entry. Keep accepting the original RPL objects.
+    if (notation == "alg" && validInputExpression(reply, Syntax::Algebraic)) return true;
     const auto words = tokenize(programSource(tokenize(reply)));
     if (!validProgram("<< " + words.join(' ') + " >>")) return false;
     for (const auto &word : words) {
@@ -977,6 +1009,24 @@ bool Backend::validInput(const QString &reply) const {
             operations.contains(word) || statisticsKeys.contains(word)) continue;
         Value item;
         if (!parseLiteral(word, item).isEmpty()) return false;
+    }
+    return true;
+}
+
+// Object construction must never execute the reply or touch the caller's stack.
+bool Backend::inputObject(const QString &reply, const QString &notation, Value &result) const {
+    auto source = reply.trimmed();
+    if (notation == "alg" || notation == "fun") {
+        const bool fun = notation == "fun";
+        const QString prefix = fun ? "fun'" : "'";
+        if (!source.startsWith(prefix)) source = prefix + source + "'";
+        if (fun ? !validFunctional(source) : (!validAlgebraic(source) || source.contains('='))) return false;
+        result = fun ? Value::functional(source) : Value::algebraic(source);
+    } else {
+        if (!validInput(source, "rpn")) return false;
+        source = programSource(tokenize(source));
+        if (!validProgram(source)) source = "<< " + source + " >>";
+        result = Value::program(source);
     }
     return true;
 }
@@ -998,22 +1048,28 @@ QString Backend::promptCommand(bool input, int &remaining) {
     } else if (s.last().isString()) answer = stringContents(s.last().text);
     else return tr("Invalid string");
     if (!promptHandler) return tr("Program prompts require an interactive terminal");
-    QString literal;
+    Value result;
     for (;;) {
         if (!promptHandler(text, input ? &answer : nullptr, options)) {
             remaining = -1; // An explicit cancellation must also escape IFERR loops.
             return tr("Program cancelled");
         }
         if (!input) break;
-        literal = '"' + escapeString(answer) + '"';
+        const auto literal = '"' + escapeString(answer) + '"';
         if (!validString(literal)) return tr("Invalid string");
-        if (!options.verify || validInput(answer)) break;
+        if (options.object) {
+            if (inputObject(answer, options.notation, result)) break;
+            if (!options.verify) return tr("Invalid syntax");
+        } else if (!options.verify || validInput(answer, options.notation)) {
+            result = Value::string(literal);
+            break;
+        }
         options.retry = true;
         options.cursor = -1;
     }
     s.removeLast();
     if (input) {
-        s.last() = Value::string(literal);
+        s.last() = result;
         resetProgramDisplay();
     }
     return {};
@@ -1078,12 +1134,18 @@ bool Backend::readArray(QList<QStringList> &rows, bool &vector, bool statistics)
     vector = x.isVector();
     for (const auto &cell : x.items) {
         if (rows.isEmpty() || rows.constLast().size() == x.columns) rows.append(QStringList{});
-        rows.last().append(cell.operand());
+        rows.last().append(cell.isComplex() ? numbers({cell}, {}, true).first() : cell.operand());
     }
     return true;
 }
 
 bool Backend::parseCell(const QString &token, Value &cell) {
+    if (token.startsWith('(')) {
+        const auto pair = Decimal::parseComplex(token);
+        if (pair.error != Decimal::Error::None) return false;
+        cell = Value::complex(pair.real, pair.imaginary);
+        return true;
+    }
     cell = Value::real({});
     if (token.contains('/') && !token.contains("π")) {
         const auto f = Decimal::parseFraction(token);
@@ -1123,6 +1185,7 @@ bool Backend::parseArray(const QString &text, Value &value) {
             value.items.append(cell);
         }
     }
+    value.promoteCells();
     return true;
 }
 
@@ -1179,6 +1242,11 @@ QString Backend::parseLiteral(const QString &source, Value &value, int depth) co
     if (text.startsWith('"')) {
         if (!validString(text)) return tr("Invalid string");
         value = Value::string(text);
+        return {};
+    }
+    if (text.startsWith("fun'")) {
+        if (!validFunctional(text)) return tr("Invalid expression");
+        value = Value::functional(text);
         return {};
     }
     if (text.startsWith("'")) {
@@ -1255,7 +1323,7 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     }
     if (key == "size") {
         const auto x = s.takeLast();
-        if (!x.unit.isEmpty() || x.isAlgebraic()) return tr("Invalid list");
+        if (!x.unit.isEmpty() || x.isAlgebraic() || x.isFunctional()) return tr("Invalid list");
         if (x.isArray()) {
             auto shape = Value::list();
             if (x.isMatrix()) shape.items.append(Value::real(QString::number(x.rowCount())));
@@ -1300,7 +1368,10 @@ QString Backend::listCommand(const QString &key, Scopes *scopes) {
     if (put) {
         if (object->isArray() && !replacement.prepareCell()) return tr("Invalid number");
         auto updated = *object;
+        if (object->complexArray() && !replacement.isComplex())
+            replacement = Value::complex(replacement.text, "0");
         updated.items[index - 1] = replacement;
+        if (updated.isArray()) updated.promoteCells();
         int budget = listLimit;
         if (updated.isList() && !fitsList(updated, listDepth, budget)) return tr("Invalid list");
         *object = updated;
@@ -1343,7 +1414,14 @@ int Backend::Value::positiveIndex() const {
 }
 
 // Every stored cell must round-trip through the numeric array literal grammar.
+void Backend::Value::promoteCells() {
+    if (!std::any_of(items.cbegin(), items.cend(), [](const Value &v) { return v.isComplex(); })) return;
+    for (auto &cell : items)
+        if (!cell.isComplex()) cell = complex(cell.text, "0");
+}
+
 bool Backend::Value::prepareCell() {
+    if (isComplex()) return true;
     if (!isUnitlessReal() || fraction.contains("π") || fraction.startsWith("≈")) return false;
     if (exact() && !fraction.contains('/')) fraction += "/1";
     return true;
@@ -1418,6 +1496,10 @@ QString Backend::constructArray(const QString &key, Scopes *scopes, int &remaini
         for (int col = 0; col < rows; ++col)
             for (int row = 0; row < columns; ++row)
                 result.items.append(source->items.at(row * rows + col));
+        if (source->complexArray()) {
+            for (auto &cell : result.items)
+                cell.imaginary = Decimal::complexArithmetic("conj", "0", "0", cell.text, cell.imaginary).imaginary;
+        }
     } else if (key == "ranm") {
         // Twenty equiprobable outcomes with two encodings of zero.
         for (int i = 0; i < count; ++i) {
@@ -1431,6 +1513,7 @@ QString Backend::constructArray(const QString &key, Scopes *scopes, int &remaini
         if (key == "idn")
             for (int i = 0; i < count; i += columns + 1) result.items[i] = Value::real("1");
     }
+    result.promoteCells();
     if (named) *source = result;
     else {
         state.lastArgs = binary ? QList<Value>{target, x} : QList<Value>{x};
@@ -1476,6 +1559,7 @@ Backend::Value Backend::Value::assemble(const QList<Value> &parts, bool byColumn
         for (auto &cell : result.items)
             if (!cell.prepareCell()) return {};
     }
+    result.promoteCells();
     return result;
 }
 
@@ -1521,13 +1605,20 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
         const bool add = key == "rcij";
         const int source = rounded(args[2], count) - 1;
         if (source < 0) return tr("Invalid array index");
-        if (!args[1].isUnitlessReal()) return tr("Invalid number");
+        if (!args[1].isUnitlessReal() && !args[1].isComplex()) return tr("Invalid number");
         const auto factor = args[1].magnitude();
         const int width = array.isMatrix() ? array.columns : 1;
         auto result = array;
         for (int j = 0; j < width; ++j) {
             const auto &a = array.items[source * width + j];
             const auto &b = array.items[index * width + j];
+            if (array.complexArray() || args[1].isComplex()) {
+                const auto z = Decimal::complexDot(a.coordinates() + b.coordinates(),
+                                                  args[1].coordinates() + QStringList{add ? "1" : "0", "0"});
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                result.items[index * width + j] = Value::complex(z.real, z.imaginary);
+                continue;
+            }
             const auto value = add ? Decimal::dotProduct({a.operand(), b.operand()}, {factor, "1"})
                                    : Decimal::dotProduct({a.operand()}, {factor});
             if (value.error != Decimal::Error::None) return mathMessage(value.error);
@@ -1536,6 +1627,7 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
             cell.prepareCell();
             result.items[index * width + j] = cell;
         }
+        result.promoteCells();
         s.append(result);
         return {};
     }
@@ -1549,7 +1641,7 @@ QString Backend::lineCommand(const QString &key, int &remaining) {
         const auto &source = args[1];
         if (array.items.size() + source.items.size() > arrayLimit) return tr("Invalid array dimensions");
         if (array.isMatrix() && source.isVector()) parts.insert(index, source);
-        else if (array.isVector() && source.isUnitlessReal()) parts.insert(index, source);
+        else if (array.isVector() && (source.isUnitlessReal() || source.isComplex())) parts.insert(index, source);
         else if (array.isMatrix() && source.isMatrix()) {
             QList<Value> added;
             source.appendLines(added, column);
@@ -1601,10 +1693,14 @@ QString Backend::blockCommand(bool replace, int &remaining) {
     for (int i = 0; i < rows; ++i) {
         for (int j = 0; j < columns; ++j) {
             const int offset = start + i * array.columns + j;
-            if (replace) result.items[offset] = x.items[i * columns + j];
-            else result.items.append(array.items[offset]);
+            if (replace) {
+                const auto &cell = x.items[i * columns + j];
+                result.items[offset] = array.complexArray() && !cell.isComplex()
+                    ? Value::complex(cell.text, "0") : cell;
+            } else result.items.append(array.items[offset]);
         }
     }
+    result.promoteCells();
     state.stack.append(result);
     return {};
 }
@@ -1626,9 +1722,27 @@ QString Backend::factorMatrix(const QString &key, int depth, int &remaining) {
         return tr("Program limit exceeded");
     QStringList cells;
     for (const auto &cell : a.items) cells.append(cell.operand());
-    const auto factors = Decimal::factor(key, cells, n);
-    if (factors.isEmpty()) return eigen ? tr("Complex eigenvalues") : tr("Singular matrix");
+    const auto factors = a.complexArray() ? QList<QList<Decimal::Fraction>>() : Decimal::factor(key, cells, n);
     const int widths[] = {key == "qr" || key == "svd" ? m : n, n, key == "qr" ? n : m};
+    if (a.complexArray() || (eigen && factors.isEmpty())) {
+        cells.clear();
+        for (const auto &cell : a.items) cells.append(cell.coordinates());
+        const auto results = Decimal::complexFactor(key, cells, n);
+        if (results.isEmpty()) return key == "lu" ? tr("Singular matrix") : mathMessage(Decimal::Error::Undefined);
+        state.takeArgs(1);
+        for (int i = 0; i < results.size(); ++i) {
+            const bool vector = (valuesOnly || eigen || key == "svd") && i == outputs - 1;
+            auto matrix = Value::array(!vector);
+            matrix.columns = vector ? qMin(m, n) : widths[i];
+            for (const auto &z : results[i]) {
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                matrix.items.append(z.imaginary.isEmpty() ? Value::real(z.real) : Value::complex(z.real, z.imaginary));
+            }
+            s.append(matrix);
+        }
+        return {};
+    }
+    if (factors.isEmpty()) return tr("Singular matrix");
     state.takeArgs(1);
     for (int i = 0; i < factors.size(); ++i) {
         const bool vector = (valuesOnly || eigen || key == "svd") && i == outputs - 1;
@@ -1655,6 +1769,12 @@ QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
     const bool scalar = key == "det" || key == "trace" || key == "rank" || key == "cond";
     int columns = scalar ? 0 : n;
     bool vector = false;
+    const bool complex = a.complexArray() || (solve && state.stack.at(state.stack.size() - 2).complexArray());
+    if (complex && (key == "cond" || key == "rank" || key == "rref")) return tr("Invalid number");
+    auto append = [complex](QStringList &numbers, const Value &cell) {
+        numbers.append(cell.operand());
+        if (complex) numbers.append(cell.im());
+    };
     QStringList cells, rhs;
     if (solve) {
         const auto &b = state.stack.at(state.stack.size() - 2);
@@ -1662,12 +1782,27 @@ QString Backend::linearSystem(const QString &key, int depth, int &remaining) {
         vector = b.isVector();
         columns = vector ? 1 : b.columns;
         if (b.items.size() != m * columns || n * columns > arrayLimit) return tr("Invalid array dimensions");
-        for (const auto &cell : b.items) rhs.append(cell.operand());
+        for (const auto &cell : b.items) append(rhs, cell);
     }
     const int sides = key == "cond" ? n : key == "rref" ? 0 : columns;
     const int work = key == "trace" ? m * n : qMin(m, n) * (m * n + (m + n) * sides);
     if (depth && (remaining -= work) < 0) return tr("Program limit exceeded");
-    for (const auto &cell : a.items) cells.append(cell.operand());
+    for (const auto &cell : a.items) append(cells, cell);
+    if (complex) {
+        const auto values = Decimal::complexSystem(key, cells, n, rhs);
+        if (values.isEmpty()) return tr("Singular matrix");
+        auto result = Value::array(!vector);
+        result.columns = vector ? n : columns;
+        for (const auto &z : values) {
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            const auto cell = Value::complex(z.real, z.imaginary);
+            if (scalar) result = cell;
+            else result.items.append(cell);
+        }
+        state.takeArgs(solve ? 2 : 1);
+        state.stack.append(result);
+        return {};
+    }
     const auto values = Decimal::linearSystem(key, cells, n, rhs);
     if (values.isEmpty()) return key == "cond" ? tr("Infinite result") : tr("Singular matrix");
     auto result = Value::array(!vector);
@@ -1692,6 +1827,7 @@ QString Backend::matrixProduct(int depth, int &remaining) {
     auto &s = state.stack;
     const auto &left = s.at(s.size() - 2);
     const auto &right = s.constLast();
+    const bool complex = left.complexArray() || right.complexArray();
     const int inner = left.columns;
     const int rows = left.rowCount();
     const int columns = right.isVector() ? 1 : right.columns;
@@ -1702,15 +1838,28 @@ QString Backend::matrixProduct(int depth, int &remaining) {
     // Prepare each column once. The dot product accumulates before rounding.
     QList<QStringList> cols(columns);
     for (int k = 0; k < inner; ++k)
-        for (int j = 0; j < columns; ++j)
-            cols[j].append(right.items[k * columns + j].operand());
+        for (int j = 0; j < columns; ++j) {
+            const auto &cell = right.items[k * columns + j];
+            cols[j].append(cell.operand());
+            if (complex) cols[j].append(cell.im());
+        }
     auto result = Value::array(right.isMatrix());
     result.items.reserve(rows * columns);
     result.columns = right.isVector() ? rows : columns;
     for (int i = 0; i < rows; ++i) {
         QStringList row;
-        for (int k = 0; k < inner; ++k) row.append(left.items[i * inner + k].operand());
+        for (int k = 0; k < inner; ++k) {
+            const auto &cell = left.items[i * inner + k];
+            row.append(cell.operand());
+            if (complex) row.append(cell.im());
+        }
         for (const auto &column : std::as_const(cols)) {
+            if (complex) {
+                const auto z = Decimal::complexDot(row, column);
+                if (z.error != Decimal::Error::None) return mathMessage(z.error);
+                result.items.append(Value::complex(z.real, z.imaginary));
+                continue;
+            }
             const auto product = Decimal::dotProduct(row, column);
             if (product.error != Decimal::Error::None) return mathMessage(product.error);
             auto cell = Value::real(product.decimal);
@@ -1734,18 +1883,26 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     const bool scale = key == "*" || key == "/";
     const bool vectorsOnly = key == "dot" || key == "cross";
     if (!left.isArray() || (vectorsOnly && !left.isVector())) return tr("Invalid number");
-    if (scale && !right.isUnitlessReal()) return tr("Invalid number");
+    if (scale && !right.isUnitlessReal() && !right.isComplex()) return tr("Invalid number");
     if (binary && !scale && (!right.isArray() || left.isMatrix() != right.isMatrix()))
         return tr("Invalid number");
+    const bool complex = left.complexArray() || right.complexArray() || right.isComplex();
     const int n = left.items.size();
     if (binary && !scale && (n != right.items.size() || left.columns != right.columns))
         return left.isMatrix() ? tr("Invalid array dimensions") : tr("Vector lengths must match");
     if (key == "cross" && n != 3) return tr("CROSS requires two 3D vectors");
     if ((remaining -= n) < 0) return tr("Program limit exceeded");
 
+    if (key == "conj" && !complex) {
+        stack.append(left);
+        return {};
+    }
     if (key == "dot" || key == "abs") {
         QStringList y;
-        for (const auto &cell : left.items) y.append(cell.operand());
+        for (const auto &cell : left.items) {
+            y.append(cell.operand());
+            if (complex) y.append(cell.im());
+        }
         if (key == "abs") {
             const auto norm = Decimal::vectorNorm(y);
             if (norm.error != Decimal::Error::None) return mathMessage(norm.error);
@@ -1753,6 +1910,13 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
             return {};
         }
         QStringList x;
+        if (complex) {
+            for (const auto &cell : right.items) x.append(cell.coordinates());
+            const auto z = Decimal::complexDot(y, x);
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            stack.append(Value::complex(z.real, z.imaginary));
+            return {};
+        }
         for (const auto &cell : right.items) x.append(cell.operand());
         const auto result = Decimal::dotProduct(y, x);
         if (result.error != Decimal::Error::None) return mathMessage(result.error);
@@ -1766,6 +1930,21 @@ QString Backend::arrayCommand(const QString &key, bool binary, int &remaining) {
     result.columns = left.columns;
     result.items.reserve(n);
     for (int i = 0; i < n; ++i) {
+        if (complex) {
+            Decimal::ComplexResult z;
+            if (key == "cross") {
+                const int j = (i + 1) % 3, k = (i + 2) % 3;
+                z = Decimal::complexDot(left.items[j].coordinates() + left.items[k].coordinates(),
+                                        right.items[k].coordinates() + right.items[j].coordinates(), true);
+            } else {
+                const auto &a = left.items[i];
+                const auto &b = scale ? right : right.items[i];
+                z = Decimal::complexArithmetic(key, a.magnitude(), a.im(), b.magnitude(), b.im());
+            }
+            if (z.error != Decimal::Error::None) return mathMessage(z.error);
+            result.items.append(Value::complex(z.real, z.imaginary));
+            continue;
+        }
         Decimal::Fraction cell;
         if (key == "cross") {
             const int j = (i + 1) % 3, k = (i + 2) % 3;
@@ -1824,7 +2003,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
     // Desktop draft commits and selectors never consume pending entry or stack space.
     if (key == "replaceStatistics") {
         Value replacement;
-        if (!payload.startsWith("[[") || !parseArray(payload, replacement)) return tr("Invalid array");
+        if (!payload.startsWith("[[") || !parseArray(payload, replacement) || replacement.complexArray()) return tr("Invalid array");
         if (replacement.columns == 1) {
             const auto previous = state.observations.statisticsMatrix();
             for (int i = 0; i < replacement.items.size(); ++i) {
@@ -1978,7 +2157,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return {};
     }
     if (key == "eval" && !s.isEmpty() && (s.last().isString() || s.last().isList() || s.last().isArray())) return {};
-    if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic()))) {
+    if (key == "call" || (key == "eval" && !s.isEmpty() && (s.last().isProgram() || s.last().isAlgebraic() || s.last().isFunctional()))) {
         QString called = payload;
         Value object = key == "call" ? state.variables.value(payload) : s.takeLast();
         // Evaluating a quoted name resolves the same object as a bare name.
@@ -2002,7 +2181,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         }
         if (object.isMissing()) return tr("Unknown variable");
         if (object.isProgram()) return runProgram(object.text, depth, remaining, called);
-        if (object.isAlgebraic())
+        if (object.isAlgebraic() || object.isFunctional())
             return evaluateAlgebraic(object.text, depth, remaining, -1, scopes ? *scopes : Scopes{}, called);
         if (s.size() >= 100) return full;
         s.append(object);
@@ -2043,7 +2222,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
             if (s.isEmpty()) return tr("Need X value");
             const auto &x = s.constLast();
             if (key == "stosig" && !x.isMatrix()) return tr("Invalid array");
-            if (!x.isArray() && !x.isUnitlessReal()) return tr("Invalid number");
+            if (x.complexArray() || (!x.isArray() && !x.isUnitlessReal())) return tr("Invalid number");
             const int width = x.isArray() ? x.columns : 1;
             if (key == "stosig") data = Value::array(true);
             if (data.columns && data.columns != width) return tr("Invalid array dimensions");
@@ -2285,7 +2464,7 @@ QString Backend::apply(const QString &action, const QString &payload, int depth,
         return linearSystem(key, depth, remaining);
     if (key == "*" && s.at(s.size() - 2).isMatrix() && s.last().isArray())
         return matrixProduct(depth, remaining);
-    if (product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
+    if ((key == "conj" && s.last().isArray()) || product || (key == "abs" && s.last().isVector()) || (key == "neg" && s.last().isArray()) ||
         ((key == "+" || key == "-" || key == "*" || key == "/") &&
          (s.last().isArray() || s.at(s.size() - 2).isArray())))
         return arrayCommand(key, binary, remaining);

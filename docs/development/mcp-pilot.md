@@ -46,7 +46,7 @@ cmake -S . -B build/mcp48 -DOMARPN_BUILD_GUI=OFF -DOMARPN_BUILD_TUI=OFF -DOMARPN
 cmake --build build/mcp48 --target omarpn-mcp omarpn-mcp-pilot -j2
 ```
 
-B exposes `calculate` and `list_operations`. Discovery includes a domain
+B exposes `calculate_rpn` and `list_operations`. Discovery includes a domain
 and runnable examples. Use decimal strings for real literals. Supply exact
 numbers as `{"fraction":"1/3"}` or `{"fraction":"2"}` for every operand.
 Quantities have value and unit, complex numbers real and imaginary parts.
